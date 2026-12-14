@@ -23,35 +23,21 @@ export default function App() {
   const [derivBalance, setDerivBalance] = useState<number | null>(null);
   const [derivLogin, setDerivLogin] = useState("");
   const [connectMsg, setConnectMsg] = useState("");
+  const [tokenInput, setTokenInput] = useState("");
   const wsRef = useRef<any>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("kirimi_user");
     if (saved) { setUser(JSON.parse(saved)); setScreen("dashboard"); }
-    // 1-CLICK DERIV OAUTH CALLBACK — Deriv returns ?acct1=VR...&token1=...
-    const params = new URLSearchParams(window.location.search);
-    const acct1 = params.get("acct1");
-    const token1 = params.get("token1");
-    if (acct1 && token1) {
-      localStorage.setItem("kirimi_deriv_token", token1);
-      localStorage.setItem("kirimi_deriv_login", acct1);
-      setDerivToken(token1);
-      setDerivLogin(acct1);
-      setConnectMsg(`Connected via Deriv! ${acct1}`);
-      // Clean URL
-      window.history.replaceState({}, "", "/");
-      authorizeToken(token1);
-      setScreen("dashboard");
-    } else {
-      const savedToken = localStorage.getItem("kirimi_deriv_token");
-      if (savedToken) { setDerivToken(savedToken); authorizeToken(savedToken); }
-    }
+    const savedToken = localStorage.getItem("kirimi_deriv_token");
+    if (savedToken) { setDerivToken(savedToken); authorizeToken(savedToken); }
     const id = setInterval(() => setPrice((p) => +(p + (Math.random() - 0.48) * 1.2).toFixed(2)), 1000);
     return () => clearInterval(id);
   }, []);
 
   const authorizeToken = (token: string) => {
-    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=35eLUjSU3AvowooChKmRv
+    setConnectMsg("Connecting...");
+    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=35eLUjSU3AvowooChKmRv");
     wsRef.current = ws;
     ws.onopen = () => ws.send(JSON.stringify({ authorize: token }));
     ws.onmessage = (e) => {
@@ -68,11 +54,14 @@ export default function App() {
     };
   };
 
-  const loginWithDeriv = () => {
-    // 1-CLICK — Go to Deriv, login, come back connected
-    const appId = "35eLUjSU3AvowooChKmRv";
-    const redirect = window.location.origin + "/";
-    window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${appId}&l=en&brand=deriv&redirect_uri=${encodeURIComponent(redirect)}`;
+  const loginWithToken = () => {
+    const token = tokenInput.trim();
+    if (!token) return alert("Paste your Deriv API Token first");
+    localStorage.setItem("kirimi_deriv_token", token);
+    localStorage.setItem("kirimi_deriv_login", "Token");
+    setDerivToken(token);
+    authorizeToken(token);
+    setScreen("dashboard");
   };
 
   useEffect(() => {
@@ -140,7 +129,9 @@ export default function App() {
         <p className="text-gray-500 mt-3">Manual + Bot trading. Real + Demo.</p>
         <p className="text-3xl font-bold mt-6">{price.toFixed(2)}</p>
         <button onClick={() => setScreen("auth")} className="w-full mt-8 bg-black text-white py-4 rounded-xl font-bold">Log in / Sign up →</button>
-        <button onClick={loginWithDeriv} className="w-full mt-3 bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv — 1 Click</button>
+        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-4 mt-3 w-full" />
+        <button onClick={loginWithToken} className="w-full mt-3 bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv Token</button>
+        {connectMsg && <p className="text-sm font-bold mt-2">{connectMsg}</p>}
         <button onClick={() => setScreen("manual")} className="w-full mt-3 border py-4 rounded-xl font-bold">Try Demo Without Login</button>
       </div>
     </div>
@@ -155,8 +146,9 @@ export default function App() {
       <button onClick={login} className="w-full bg-black text-white py-4 rounded-xl font-bold mt-4">Log In</button>
       <button onClick={signup} className="w-full bg-gray-100 py-4 rounded-xl font-bold mt-3">Sign Up (New Account)</button>
       <div className="flex items-center gap-3 my-5"><div className="h-px flex-1 bg-gray-200" /><span className="text-xs text-gray-400">OR</span><div className="h-px flex-1 bg-gray-200" /></div>
-      <button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv — 1 Click</button>
-      <p className="text-xs text-gray-400 text-center mt-3">No token needed. Login on Deriv, come back connected.</p>
+      <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-4 w-full" />
+      <button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-4 rounded-xl font-bold mt-3">🔗 Connect with Deriv Token</button>
+      {connectMsg && <p className="text-sm font-bold mt-2 text-center">{connectMsg}</p>}
     </div>
   );
 
@@ -185,7 +177,7 @@ export default function App() {
         <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-red-400 text-sm font-bold mt-2">Open →</p></button>
       </div>
       <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-3xl p-4">
-        {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv — 1 Click</p><p className="text-xs">No token needed. Just tap below.</p><button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3">🔗 Login with Deriv →</button></>}
+        {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv with Token</p><p className="text-xs">Paste your API Token from Deriv Settings.</p><input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-3 mt-3 w-full text-black bg-white" /><button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3">🔗 Connect →</button></>}
         {connectMsg && <p className="text-xs font-bold mt-2">{connectMsg}</p>}
       </div>
       {modal && <div className="fixed inset-0 bg-black/70 flex items-end z-50"><div className="bg-white text-black w-full rounded-t-[28px] p-5"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2">Real money: Go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="border rounded-xl p-4 mt-4 w-full" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="border rounded-xl p-4 mt-3 w-full" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2">Close</button></div></div>}
