@@ -45,13 +45,15 @@
     "postcss": "^8.4.49",
     "react": "^19.3.1",
     "react-calendar": "^5.1.0",
+    "react-day-picker": "^9.5.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.1.1",
     "react-transition-group": "^4.4.5",
     "sonner": "^1.7.2",
     "tailwind-merge": "^2.5.5",
     "tailwindcss": "^3.4.17",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "vaul": "^0.9.9"
   },
   "devDependencies": {
     "@testing-library/react": "^16.1.0",
