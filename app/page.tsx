@@ -77,23 +77,41 @@ export default function App() {
       <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="border rounded-xl p-4 mt-3 w-full" />
       <button onClick={login} className="w-full bg-black text-white py-4 rounded-xl font-bold mt-4">Log In</button>
       <button onClick={signup} className="w-full bg-gray-100 py-4 rounded-xl font-bold mt-3">Sign Up (New Account)</button>
-      <p className="text-xs text-gray-400 text-center mt-4">Demo: Saved on this phone only. Real Login (Supabase) coming next.</p>
     </div>
   );
 
+  // PREMIUM DASHBOARD
   if (screen === "dashboard") return (
-    <div className="min-h-screen bg-white p-4 flex flex-col">
-      <div className="flex justify-between"><span className="font-black">Hi, {user?.email?.split("@")[0]}</span><button onClick={logout} className="text-red-500 font-bold">Log out</button></div>
-      <div className="border rounded-xl p-4 mt-4"><p className="font-bold">Demo Balance</p><p className="text-3xl font-black">${balance.toFixed(2)}</p><p className="text-sm text-gray-500">Profit ${profit.toFixed(2)} | Bot ${botProfit.toFixed(2)}</p></div>
-      <button onClick={() => setScreen("manual")} className="w-full bg-black text-white py-4 rounded-xl font-bold mt-4">📱 Manual Trading</button>
-      <button onClick={() => setScreen("bot")} className="w-full bg-red-600 text-white py-4 rounded-xl font-bold mt-3">🤖 Bot Trading</button>
-      <button onClick={() => setScreen("manual")} className="w-full border py-3 rounded-xl font-bold mt-3">Connect Deriv (Soon)</button>
+    <div className="min-h-screen bg-[#070B14] text-white flex flex-col pb-8 font-sans">
+      <div className="flex justify-between items-center px-5 py-4">
+        <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-black font-black flex items-center justify-center text-xl">{user?.email?.[0]?.toUpperCase()}</div><div><p className="text-xs text-gray-400">Good Evening</p><p className="font-bold">{user?.email?.split("@")[0]}</p></div></div>
+        <div className="flex gap-2"><span className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center">🔔</span><button onClick={logout} className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center">↪</button></div>
+      </div>
+      <div className="mx-4 rounded-[28px] bg-gradient-to-br from-[#1A2338] via-[#0F172A] to-black border border-white/10 p-5 relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-40 h-40 bg-amber-400/20 blur-3xl rounded-full" />
+        <div className="flex justify-between"><span className="text-xs tracking-widest text-gray-400">● DEMO BALANCE</span><span className="text-xs bg-white/10 px-2 py-1 rounded-full">USD ▼</span></div>
+        <p className="text-4xl font-black mt-3">${balance.toFixed(2)}</p>
+        <p className="text-sm mt-1 text-green-400">▲ +${profit.toFixed(2)} today</p>
+        <div className="flex gap-2 mt-5"><button onClick={() => setScreen("manual")} className="flex-1 bg-amber-400 text-black py-3 rounded-full font-bold">Deposit</button><button className="flex-1 bg-white/10 py-3 rounded-full font-bold">Withdraw</button><button className="flex-1 bg-white/10 py-3 rounded-full font-bold">Transfer</button></div>
+      </div>
+      <div className="grid grid-cols-3 gap-3 px-4 mt-4">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-3"><p className="text-[11px] text-gray-400">Profit</p><p className="font-bold text-green-400">${profit.toFixed(2)}</p></div>
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-3"><p className="text-[11px] text-gray-400">Bot Profit</p><p className="font-bold text-amber-300">${botProfit.toFixed(2)}</p></div>
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-3"><p className="text-[11px] text-gray-400">V100 (1s)</p><p className="font-bold">{price.toFixed(2)}</p></div>
+      </div>
+      <p className="px-5 mt-6 font-bold">Quick Actions</p>
+      <div className="grid grid-cols-2 gap-3 px-4 mt-3">
+        <button onClick={() => setScreen("manual")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="w-11 h-11 bg-green-500/20 rounded-2xl flex items-center justify-center text-2xl">📱</span><p className="font-bold mt-3">Manual Trading</p><p className="text-xs text-gray-400">Full control, trade your way</p><p className="text-green-400 text-sm font-bold mt-2">Open →</p></button>
+        <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="w-11 h-11 bg-red-500/20 rounded-2xl flex items-center justify-center text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-xs text-gray-400">Automated strategies</p><p className="text-red-400 text-sm font-bold mt-2">Open →</p></button>
+      </div>
+      <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-3xl p-4 flex justify-between items-center"><div><p className="font-black">Connect Deriv</p><p className="text-xs">Link Real / Demo account</p></div><span className="bg-black text-white px-4 py-2 rounded-full text-sm font-bold">Connect →</span></div>
+      <div className="flex justify-around mt-6 text-xs text-gray-400"><span className="text-amber-300 font-bold">⌂ Home</span><span onClick={() => setScreen("manual")} className="cursor-pointer">📈 Trade</span><span onClick={() => setScreen("bot")} className="cursor-pointer">🤖 Bot</span><span>👤 Profile</span></div>
     </div>
   );
 
   if (screen === "manual") return (
     <div className="min-h-screen bg-white p-4 flex flex-col">
-      <button onClick={() => setScreen(user ? "dashboard" : "home")} className="text-left font-bold">← Back</button>
+      <button onClick={() => setScreen(user ? "dashboard" : "home")} className="text-left font-bold">← Back to Dashboard</button>
       <h2 className="text-2xl font-black mt-2">Manual Trading</h2>
       <div className="border rounded-xl p-4 mt-3"><p className="text-3xl font-black">{price.toFixed(2)}</p><p className="text-sm text-gray-500">Balance ${balance.toFixed(2)} | Profit ${profit.toFixed(2)}</p></div>
       <p className="font-bold mt-4">Digit:</p>
@@ -107,7 +125,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white p-4 flex flex-col">
-      <button onClick={() => setScreen("dashboard")} className="text-left font-bold">← Back</button>
+      <button onClick={() => setScreen("dashboard")} className="text-left font-bold">← Back to Dashboard</button>
       <h2 className="text-2xl font-black mt-2">Bot Trading</h2>
       <div className="border rounded-xl p-4 mt-3"><p className="text-3xl font-black">{price.toFixed(2)}</p><p className="text-sm text-gray-500">Balance ${balance.toFixed(2)} | Bot Profit ${botProfit.toFixed(2)}</p></div>
       <p className="font-bold mt-4">Bot Digit: {digit} | Stake ${stake}</p>
@@ -115,7 +133,6 @@ export default function App() {
         <button onClick={() => setRunning(!running)} className={`px-6 py-4 font-bold text-white ${running ? "bg-red-600" : "bg-red-300"}`}>{running ? "■ Stop" : "▶ Run"}</button>
         <div className="flex-1 flex items-center justify-center font-bold">{running ? "Bot Running..." : "Bot Stopped"}</div>
       </div>
-      <p className="text-center text-xs text-gray-400 mt-2">Demo Bot — No real money</p>
     </div>
   );
 }
