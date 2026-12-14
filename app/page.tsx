@@ -93,7 +93,7 @@ export default function App() {
   const logout = () => { localStorage.removeItem("kirimi_user"); setUser(null); setScreen("home"); };
   const disconnectDeriv = () => { localStorage.removeItem("kirimi_deriv_token"); setDerivToken(""); setDerivBalance(null); setDerivLogin(""); setConnectMsg(""); setAccountType("DEMO"); };
   const buy = (type: string) => {
-    if (accountType === "REAL" && derivBalance === null) return alert("Connect Deriv Real first — or switch to DEMO");
+    if (accountType === "REAL" && derivBalance === null) return alert("REAL is $0.00 — Connect Deriv Real first. Switch to DEMO to trade fake money.");
     const last = Math.floor(price) % 10;
     const win = type === "Matches" ? last === parseInt(digit) : last !== parseInt(digit);
     const amt = win ? stake * 0.85 : -stake;
@@ -122,7 +122,9 @@ export default function App() {
     alert(`Demo Withdraw $${a} removed`);
     setModal(""); setAmount(""); setPhone("");
   };
-  const showBalance = accountType === "REAL" && derivBalance !== null ? derivBalance : balance;
+  // FIXED: REAL shows $0.00 when Deriv not connected, DEMO shows fake $1000
+  const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
+  const isRealConnected = accountType === "REAL" && derivBalance !== null;
 
   if (screen === "home") return (
     <div className="min-h-screen bg-[#060913] text-white flex flex-col">
@@ -179,7 +181,9 @@ export default function App() {
       <div className="mx-4 mt-3 rounded-[28px] bg-gradient-to-br from-[#1A2238] via-[#0F172A] to-black border border-white/10 p-5 shadow-2xl">
         <div className="flex justify-between"><span className="text-[11px] tracking-widest text-gray-400 font-bold">● {accountType} BALANCE {derivLogin ? `— ${derivLogin}` : ""}</span><span className="text-xs bg-white/10 px-2.5 py-1 rounded-full font-bold">USD ▼</span></div>
         <p className="text-[42px] leading-none font-black mt-3 tracking-tight">${showBalance.toFixed(2)}</p>
-        <p className="text-sm mt-2 text-emerald-400 font-bold">▲ +${profit.toFixed(2)} today</p>
+        {accountType === "REAL" && !isRealConnected && <p className="text-xs font-bold text-red-400 mt-2">⚠️ REAL Not Connected — Connect Deriv to see real balance</p>}
+        {accountType === "DEMO" && <p className="text-xs text-gray-400 mt-2">Demo — Fake money for practice</p>}
+        <p className="text-sm mt-1 text-emerald-400 font-bold">▲ +${profit.toFixed(2)} today</p>
         <div className="flex gap-2 mt-5">
           <button onClick={() => setModal("deposit")} className="flex-1 bg-gradient-to-r from-amber-400 to-yellow-500 text-black py-3 rounded-full font-black text-sm">Deposit</button>
           <button onClick={() => setModal("withdraw")} className="flex-1 bg-white/10 py-3 rounded-full font-bold text-sm">Withdraw</button>
@@ -202,7 +206,7 @@ export default function App() {
     <div className="min-h-screen bg-[#060913] text-white p-4 flex flex-col">
       <button onClick={() => setScreen(user ? "dashboard" : "home")} className="text-left font-bold text-gray-300">← Back</button>
       <h2 className="text-2xl font-black mt-2">Manual Trading — {accountType}</h2>
-      <div className="rounded-[24px] bg-white/[0.06] border border-white/10 p-5 mt-4"><p className="text-3xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Profit ${profit.toFixed(2)}</p></div>
+      <div className="rounded-[24px] bg-white/[0.06] border border-white/10 p-5 mt-4"><p className="text-3xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Profit ${profit.toFixed(2)}</p>{accountType === "REAL" && !isRealConnected && <p className="text-xs font-bold text-red-400 mt-2">REAL is $0.00 — Connect Deriv first</p>}</div>
       <p className="font-bold mt-5 text-sm tracking-wide">CHOOSE DIGIT</p>
       <div className="flex flex-wrap gap-2 mt-2">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-11 h-11 rounded-full font-bold ${digit === d ? "bg-amber-400 text-black shadow-lg" : "bg-white/10"}`}>{d}</button>)}</div>
       <p className="font-bold mt-5 text-sm tracking-wide">STAKE</p>
