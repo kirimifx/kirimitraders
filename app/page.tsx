@@ -18,7 +18,6 @@ export default function App() {
   const [amount, setAmount] = useState("");
   const [phone, setPhone] = useState("");
   const [history, setHistory] = useState<any[]>([]);
-  // REAL ACCOUNT
   const [accountType, setAccountType] = useState("DEMO");
   const [derivToken, setDerivToken] = useState("");
   const [derivBalance, setDerivBalance] = useState<number | null>(null);
@@ -29,11 +28,52 @@ export default function App() {
   useEffect(() => {
     const saved = localStorage.getItem("kirimi_user");
     if (saved) { setUser(JSON.parse(saved)); setScreen("dashboard"); }
-    const savedToken = localStorage.getItem("kirimi_deriv_token");
-    if (savedToken) setDerivToken(savedToken);
+    // 1-CLICK DERIV OAUTH CALLBACK — Deriv returns ?acct1=VR...&token1=...
+    const params = new URLSearchParams(window.location.search);
+    const acct1 = params.get("acct1");
+    const token1 = params.get("token1");
+    if (acct1 && token1) {
+      localStorage.setItem("kirimi_deriv_token", token1);
+      localStorage.setItem("kirimi_deriv_login", acct1);
+      setDerivToken(token1);
+      setDerivLogin(acct1);
+      setConnectMsg(`Connected via Deriv! ${acct1}`);
+      // Clean URL
+      window.history.replaceState({}, "", "/");
+      authorizeToken(token1);
+      setScreen("dashboard");
+    } else {
+      const savedToken = localStorage.getItem("kirimi_deriv_token");
+      if (savedToken) { setDerivToken(savedToken); authorizeToken(savedToken); }
+    }
     const id = setInterval(() => setPrice((p) => +(p + (Math.random() - 0.48) * 1.2).toFixed(2)), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const authorizeToken = (token: string) => {
+    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
+    wsRef.current = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ authorize: token }));
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.error) { setConnectMsg("Failed: " + data.error.message); return; }
+      if (data.authorize) {
+        setDerivLogin(data.authorize.loginid);
+        setDerivBalance(data.authorize.balance);
+        setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL");
+        setConnectMsg(`Connected! ${data.authorize.loginid} — Balance $${data.authorize.balance}`);
+        ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
+      }
+      if (data.balance) setDerivBalance(data.balance.balance);
+    };
+  };
+
+  const loginWithDeriv = () => {
+    // 1-CLICK — Go to Deriv, login, come back connected
+    const appId = "1089";
+    const redirect = window.location.origin + "/";
+    window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${appId}&l=en&brand=deriv&redirect_uri=${encodeURIComponent(redirect)}`;
+  };
 
   useEffect(() => {
     if (!running) return;
@@ -59,6 +99,7 @@ export default function App() {
     else alert("Wrong email or password. Try Sign Up first.");
   };
   const logout = () => { localStorage.removeItem("kirimi_user"); setUser(null); setScreen("home"); };
+  const disconnectDeriv = () => { localStorage.removeItem("kirimi_deriv_token"); setDerivToken(""); setDerivBalance(null); setDerivLogin(""); setConnectMsg(""); setAccountType("DEMO"); };
   const buy = (type: string) => {
     if (accountType === "REAL" && derivBalance === null) return alert("Connect Deriv Real first — or switch to DEMO");
     const last = Math.floor(price) % 10;
@@ -68,44 +109,24 @@ export default function App() {
     if (accountType === "DEMO") setBalance((b) => +(b + amt).toFixed(2));
     setResult(win ? `WIN! Digit ${last} +$${(stake * 0.85).toFixed(2)} ${accountType}` : `LOSS! Digit ${last} -$${stake.toFixed(2)} ${accountType}`);
   };
-  const connectDeriv = () => {
-    if (!derivToken) return alert("Paste your Deriv API Token");
-    setConnectMsg("Connecting to Deriv...");
-    localStorage.setItem("kirimi_deriv_token", derivToken);
-    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
-    wsRef.current = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ authorize: derivToken }));
-    ws.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      if (data.error) { setConnectMsg("Failed: " + data.error.message); return; }
-      if (data.authorize) {
-        setDerivLogin(data.authorize.loginid);
-        setDerivBalance(data.authorize.balance);
-        setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL");
-        setConnectMsg(`Connected! ${data.authorize.loginid} — Balance $${data.authorize.balance}`);
-        ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
-      }
-      if (data.balance) setDerivBalance(data.balance.balance);
-    };
-  };
   const doDeposit = () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) return alert("Enter amount");
-    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Deposit via M-Pesa. Real deposit is done in Deriv, not here.");
+    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Deposit via M-Pesa.");
     if (!phone) return alert("Enter M-Pesa number");
     setBalance((b) => b + a);
-    setHistory((h) => [{ type: "Deposit DEMO", amount: a, phone, time: new Date().toLocaleTimeString() }, ...h]);
+    setHistory((h) => [{ type: "Deposit DEMO", amount: a, phone }, ...h]);
     alert(`Demo Deposit $${a} added`);
     setModal(""); setAmount(""); setPhone("");
   };
   const doWithdraw = () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) return alert("Enter amount");
-    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Withdraw. Real withdraw is done in Deriv.");
+    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Withdraw.");
     if (a > balance) return alert("Not enough balance");
     if (!phone) return alert("Enter M-Pesa number");
     setBalance((b) => b - a);
-    setHistory((h) => [{ type: "Withdraw DEMO", amount: a, phone, time: new Date().toLocaleTimeString() }, ...h]);
+    setHistory((h) => [{ type: "Withdraw DEMO", amount: a, phone }, ...h]);
     alert(`Demo Withdraw $${a} removed`);
     setModal(""); setAmount(""); setPhone("");
   };
@@ -119,6 +140,7 @@ export default function App() {
         <p className="text-gray-500 mt-3">Manual + Bot trading. Real + Demo.</p>
         <p className="text-3xl font-bold mt-6">{price.toFixed(2)}</p>
         <button onClick={() => setScreen("auth")} className="w-full mt-8 bg-black text-white py-4 rounded-xl font-bold">Log in / Sign up →</button>
+        <button onClick={loginWithDeriv} className="w-full mt-3 bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv — 1 Click</button>
         <button onClick={() => setScreen("manual")} className="w-full mt-3 border py-4 rounded-xl font-bold">Try Demo Without Login</button>
       </div>
     </div>
@@ -132,20 +154,22 @@ export default function App() {
       <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="border rounded-xl p-4 mt-3 w-full" />
       <button onClick={login} className="w-full bg-black text-white py-4 rounded-xl font-bold mt-4">Log In</button>
       <button onClick={signup} className="w-full bg-gray-100 py-4 rounded-xl font-bold mt-3">Sign Up (New Account)</button>
+      <div className="flex items-center gap-3 my-5"><div className="h-px flex-1 bg-gray-200" /><span className="text-xs text-gray-400">OR</span><div className="h-px flex-1 bg-gray-200" /></div>
+      <button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv — 1 Click</button>
+      <p className="text-xs text-gray-400 text-center mt-3">No token needed. Login on Deriv, come back connected.</p>
     </div>
   );
 
   if (screen === "dashboard") return (
     <div className="min-h-screen bg-[#070B14] text-white flex flex-col pb-8 font-sans relative">
       <div className="flex justify-between items-center px-5 py-4">
-        <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-black font-black flex items-center justify-center text-xl">{user?.email?.[0]?.toUpperCase()}</div><div><p className="text-xs text-gray-400">Good Evening</p><p className="font-bold">{user?.email?.split("@")[0]}</p></div></div>
+        <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-black font-black flex items-center justify-center text-xl">{user?.email?.[0]?.toUpperCase() || "K"}</div><div><p className="text-xs text-gray-400">Good Evening</p><p className="font-bold">{user?.email?.split("@")[0] || derivLogin || "Trader"}</p></div></div>
         <button onClick={logout} className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center">↪</button>
       </div>
       <div className="flex mx-4 bg-white/10 rounded-full p-1">
         <button onClick={() => setAccountType("DEMO")} className={`flex-1 py-2 rounded-full font-bold ${accountType === "DEMO" ? "bg-amber-400 text-black" : ""}`}>DEMO</button>
         <button onClick={() => setAccountType("REAL")} className={`flex-1 py-2 rounded-full font-bold ${accountType === "REAL" ? "bg-red-500 text-white" : ""}`}>REAL</button>
       </div>
-      {accountType === "REAL" && derivBalance === null && <div className="mx-4 mt-3 bg-red-500/20 border border-red-500/30 rounded-2xl p-3 text-sm">⚠️ REAL selected but Deriv not connected. Connect below to see real balance.</div>}
       <div className="mx-4 mt-3 rounded-[28px] bg-gradient-to-br from-[#1A2338] via-[#0F172A] to-black border border-white/10 p-5">
         <div className="flex justify-between"><span className="text-xs tracking-widest text-gray-400">● {accountType} BALANCE {derivLogin ? `— ${derivLogin}` : ""}</span><span className="text-xs bg-white/10 px-2 py-1 rounded-full">USD ▼</span></div>
         <p className="text-4xl font-black mt-3">${showBalance.toFixed(2)}</p>
@@ -161,14 +185,10 @@ export default function App() {
         <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-red-400 text-sm font-bold mt-2">Open →</p></button>
       </div>
       <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-3xl p-4">
-        <p className="font-black">Connect Deriv — Real Account</p>
-        <p className="text-xs">Paste your Deriv API Token (saved on your phone only)</p>
-        <input value={derivToken} onChange={(e) => setDerivToken(e.target.value)} placeholder="Paste Deriv API Token here" className="w-full bg-white rounded-xl p-3 mt-3 text-black" />
-        <button onClick={connectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-2">Connect Deriv →</button>
+        {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv — 1 Click</p><p className="text-xs">No token needed. Just tap below.</p><button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3">🔗 Login with Deriv →</button></>}
         {connectMsg && <p className="text-xs font-bold mt-2">{connectMsg}</p>}
       </div>
-      {history.length > 0 && <div className="mx-4 mt-5"><p className="font-bold mb-2">Recent Transactions</p>{history.slice(0, 3).map((h, i) => <div key={i} className="bg-white/5 border border-white/10 rounded-xl p-3 flex justify-between mb-2"><span>{h.type}</span><span>${h.amount}</span></div>)}</div>}
-      {modal && <div className="fixed inset-0 bg-black/70 flex items-end z-50"><div className="bg-white text-black w-full rounded-t-[28px] p-5"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2">Real money: Please go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa. This app does not hold real money.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="border rounded-xl p-4 mt-4 w-full" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="border rounded-xl p-4 mt-3 w-full" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2">Close</button></div></div>}
+      {modal && <div className="fixed inset-0 bg-black/70 flex items-end z-50"><div className="bg-white text-black w-full rounded-t-[28px] p-5"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2">Real money: Go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="border rounded-xl p-4 mt-4 w-full" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="border rounded-xl p-4 mt-3 w-full" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2">Close</button></div></div>}
     </div>
   );
 
@@ -195,7 +215,6 @@ export default function App() {
         <button onClick={() => setRunning(!running)} className={`px-6 py-4 font-bold text-white ${running ? "bg-red-600" : "bg-red-300"}`}>{running ? "■ Stop" : "▶ Run"}</button>
         <div className="flex-1 flex items-center justify-center font-bold">{running ? `Bot Running ${accountType}...` : "Bot Stopped"}</div>
       </div>
-      {accountType === "REAL" && <p className="text-center text-xs text-red-500 mt-3">⚠️ REAL Bot is in Demo mode for safety — real trading will be enabled after Deriv connection is tested.</p>}
     </div>
   );
 }
