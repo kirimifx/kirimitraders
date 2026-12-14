@@ -51,7 +51,7 @@ export default function App() {
   }, []);
 
   const authorizeToken = (token: string) => {
-    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
+    const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=35eLUjSU3AvowooChKmRv
     wsRef.current = ws;
     ws.onopen = () => ws.send(JSON.stringify({ authorize: token }));
     ws.onmessage = (e) => {
@@ -70,7 +70,7 @@ export default function App() {
 
   const loginWithDeriv = () => {
     // 1-CLICK — Go to Deriv, login, come back connected
-    const appId = "1089";
+    const appId = "35eLUjSU3AvowooChKmRv";
     const redirect = window.location.origin + "/";
     window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${appId}&l=en&brand=deriv&redirect_uri=${encodeURIComponent(redirect)}`;
   };
