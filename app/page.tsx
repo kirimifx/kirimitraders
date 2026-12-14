@@ -40,6 +40,7 @@ export default function App() {
     const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=35eLUjSU3AvowooChKmRv");
     wsRef.current = ws;
     ws.onopen = () => ws.send(JSON.stringify({ authorize: token }));
+    ws.onerror = () => setConnectMsg("Failed: Could not connect. Check token / internet.");
     ws.onmessage = (e) => {
       const data = JSON.parse(e.data);
       if (data.error) { setConnectMsg("Failed: " + data.error.message); return; }
@@ -58,7 +59,6 @@ export default function App() {
     const token = tokenInput.trim();
     if (!token) return alert("Paste your Deriv API Token first");
     localStorage.setItem("kirimi_deriv_token", token);
-    localStorage.setItem("kirimi_deriv_login", "Token");
     setDerivToken(token);
     authorizeToken(token);
     setScreen("dashboard");
@@ -122,90 +122,101 @@ export default function App() {
   const showBalance = accountType === "REAL" && derivBalance !== null ? derivBalance : balance;
 
   if (screen === "home") return (
-    <div className="min-h-screen bg-white flex flex-col">
-      <div className="flex justify-between p-4 border-b"><span className="font-black text-xl">K Kirimitraders</span><span className="font-bold">${showBalance.toFixed(2)}</span></div>
-      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-4xl font-black">Trade Smart.<br />Trade With Kirimi.</h1>
-        <p className="text-gray-500 mt-3">Manual + Bot trading. Real + Demo.</p>
-        <p className="text-3xl font-bold mt-6">{price.toFixed(2)}</p>
-        <button onClick={() => setScreen("auth")} className="w-full mt-8 bg-black text-white py-4 rounded-xl font-bold">Log in / Sign up →</button>
-        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-4 mt-3 w-full" />
-        <button onClick={loginWithToken} className="w-full mt-3 bg-[#FF444F] text-white py-4 rounded-xl font-bold">🔗 Connect with Deriv Token</button>
-        {connectMsg && <p className="text-sm font-bold mt-2">{connectMsg}</p>}
-        <button onClick={() => setScreen("manual")} className="w-full mt-3 border py-4 rounded-xl font-bold">Try Demo Without Login</button>
+    <div className="min-h-screen bg-[#060913] text-white flex flex-col">
+      <div className="flex justify-between items-center p-5"><div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-lg">K</div><span className="font-black tracking-tight text-lg">KIRIMI<span className="text-amber-400">TRADERS</span></span></div><span className="text-xs bg-white/10 px-3 py-1.5 rounded-full font-bold">● LIVE</span></div>
+      <div className="flex-1 flex flex-col px-6 pt-6 pb-8">
+        <span className="text-[11px] tracking-[0.25em] text-amber-400 font-bold">PREMIUM TRADING • DERIV</span>
+        <h1 className="text-[42px] leading-[1.05] font-black mt-3">Trade Smart.<br /><span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Trade With Kirimi.</span></h1>
+        <p className="text-gray-400 mt-3 text-[15px] leading-relaxed">Manual + Bot trading. Real + Demo. Built for fast, clean execution.</p>
+        <div className="mt-6 rounded-[24px] bg-white/[0.06] border border-white/10 p-5 backdrop-blur">
+          <div className="flex justify-between items-center"><span className="text-xs text-gray-400 font-bold tracking-widest">XAU / USD • LIVE</span><span className="text-xs text-emerald-400 font-bold">▲ +0.42%</span></div>
+          <p className="text-4xl font-black mt-2 tracking-tight">${price.toFixed(2)}</p>
+          <div className="flex gap-2 mt-4"><span className="text-[11px] bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded-full font-bold">● Bot Ready</span><span className="text-[11px] bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-full font-bold">● Demo + Real</span><span className="text-[11px] bg-white/10 px-2.5 py-1 rounded-full font-bold">● M-Pesa</span></div>
+        </div>
+        <button onClick={() => setScreen("auth")} className="w-full mt-6 bg-gradient-to-r from-amber-400 to-yellow-500 text-black py-4 rounded-2xl font-black shadow-[0_10px_30px_rgba(251,191,36,0.35)]">Log in / Sign up →</button>
+        <div className="mt-4 rounded-2xl bg-white/[0.06] border border-white/10 p-4">
+          <p className="text-xs font-bold text-gray-300">Connect Deriv with API Token</p>
+          <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-black/40 border border-white/10 rounded-xl p-3.5 mt-3 w-full text-sm outline-none focus:border-amber-400 placeholder:text-gray-500" />
+          <button onClick={loginWithToken} className="w-full mt-3 bg-[#FF444F] py-3.5 rounded-xl font-bold text-sm">🔗 Connect with Deriv Token</button>
+          {connectMsg && <p className="text-xs font-bold mt-2 text-amber-300">{connectMsg}</p>}
+        </div>
+        <button onClick={() => setScreen("manual")} className="w-full mt-3 border border-white/15 py-4 rounded-2xl font-bold text-sm">Try Demo Without Login</button>
+        <p className="text-center text-[11px] text-gray-500 mt-4">Trusted • Fast • Secure — Kirimitraders</p>
       </div>
     </div>
   );
 
   if (screen === "auth") return (
-    <div className="min-h-screen bg-white p-6 flex flex-col">
-      <button onClick={() => setScreen("home")} className="text-left font-bold">← Back</button>
-      <h2 className="text-3xl font-black mt-6">Welcome to Kirimitraders</h2>
-      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="border rounded-xl p-4 mt-6 w-full" />
-      <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="border rounded-xl p-4 mt-3 w-full" />
-      <button onClick={login} className="w-full bg-black text-white py-4 rounded-xl font-bold mt-4">Log In</button>
-      <button onClick={signup} className="w-full bg-gray-100 py-4 rounded-xl font-bold mt-3">Sign Up (New Account)</button>
-      <div className="flex items-center gap-3 my-5"><div className="h-px flex-1 bg-gray-200" /><span className="text-xs text-gray-400">OR</span><div className="h-px flex-1 bg-gray-200" /></div>
-      <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-4 w-full" />
-      <button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-4 rounded-xl font-bold mt-3">🔗 Connect with Deriv Token</button>
-      {connectMsg && <p className="text-sm font-bold mt-2 text-center">{connectMsg}</p>}
+    <div className="min-h-screen bg-[#060913] text-white p-6 flex flex-col">
+      <button onClick={() => setScreen("home")} className="text-left font-bold text-gray-300">← Back</button>
+      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-xl mt-8">K</div>
+      <h2 className="text-3xl font-black mt-4 leading-tight">Welcome back to<br />Kirimitraders</h2>
+      <p className="text-gray-400 text-sm mt-2">Log in to continue trading.</p>
+      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="bg-white/[0.06] border border-white/10 rounded-2xl p-4 mt-6 w-full outline-none focus:border-amber-400 placeholder:text-gray-500" />
+      <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="bg-white/[0.06] border border-white/10 rounded-2xl p-4 mt-3 w-full outline-none focus:border-amber-400 placeholder:text-gray-500" />
+      <button onClick={login} className="w-full bg-gradient-to-r from-amber-400 to-yellow-500 text-black py-4 rounded-2xl font-black mt-4">Log In</button>
+      <button onClick={signup} className="w-full bg-white/10 py-4 rounded-2xl font-bold mt-3">Sign Up (New Account)</button>
+      <div className="flex items-center gap-3 my-5"><div className="h-px flex-1 bg-white/10" /><span className="text-xs text-gray-500">OR</span><div className="h-px flex-1 bg-white/10" /></div>
+      <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-white/[0.06] border border-white/10 rounded-2xl p-4 w-full outline-none focus:border-amber-400 placeholder:text-gray-500" />
+      <button onClick={loginWithToken} className="w-full bg-[#FF444F] py-4 rounded-2xl font-bold mt-3">🔗 Connect with Deriv Token</button>
+      {connectMsg && <p className="text-sm font-bold mt-2 text-center text-amber-300">{connectMsg}</p>}
     </div>
   );
 
   if (screen === "dashboard") return (
-    <div className="min-h-screen bg-[#070B14] text-white flex flex-col pb-8 font-sans relative">
+    <div className="min-h-screen bg-[#060913] text-white flex flex-col pb-8">
       <div className="flex justify-between items-center px-5 py-4">
-        <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-black font-black flex items-center justify-center text-xl">{user?.email?.[0]?.toUpperCase() || "K"}</div><div><p className="text-xs text-gray-400">Good Evening</p><p className="font-bold">{user?.email?.split("@")[0] || derivLogin || "Trader"}</p></div></div>
+        <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-600 text-black font-black flex items-center justify-center text-xl shadow-lg">{user?.email?.[0]?.toUpperCase() || "K"}</div><div><p className="text-[11px] text-gray-400">Good Evening</p><p className="font-bold">{user?.email?.split("@")[0] || derivLogin || "Trader"}</p></div></div>
         <button onClick={logout} className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center">↪</button>
       </div>
-      <div className="flex mx-4 bg-white/10 rounded-full p-1">
-        <button onClick={() => setAccountType("DEMO")} className={`flex-1 py-2 rounded-full font-bold ${accountType === "DEMO" ? "bg-amber-400 text-black" : ""}`}>DEMO</button>
-        <button onClick={() => setAccountType("REAL")} className={`flex-1 py-2 rounded-full font-bold ${accountType === "REAL" ? "bg-red-500 text-white" : ""}`}>REAL</button>
+      <div className="flex mx-4 bg-white/[0.07] border border-white/10 rounded-full p-1">
+        <button onClick={() => setAccountType("DEMO")} className={`flex-1 py-2.5 rounded-full font-bold text-sm ${accountType === "DEMO" ? "bg-amber-400 text-black shadow" : "text-gray-300"}`}>DEMO</button>
+        <button onClick={() => setAccountType("REAL")} className={`flex-1 py-2.5 rounded-full font-bold text-sm ${accountType === "REAL" ? "bg-red-500 text-white shadow" : "text-gray-300"}`}>REAL</button>
       </div>
-      <div className="mx-4 mt-3 rounded-[28px] bg-gradient-to-br from-[#1A2338] via-[#0F172A] to-black border border-white/10 p-5">
-        <div className="flex justify-between"><span className="text-xs tracking-widest text-gray-400">● {accountType} BALANCE {derivLogin ? `— ${derivLogin}` : ""}</span><span className="text-xs bg-white/10 px-2 py-1 rounded-full">USD ▼</span></div>
-        <p className="text-4xl font-black mt-3">${showBalance.toFixed(2)}</p>
-        <p className="text-sm mt-1 text-green-400">▲ +${profit.toFixed(2)} today</p>
+      <div className="mx-4 mt-3 rounded-[28px] bg-gradient-to-br from-[#1A2238] via-[#0F172A] to-black border border-white/10 p-5 shadow-2xl">
+        <div className="flex justify-between"><span className="text-[11px] tracking-widest text-gray-400 font-bold">● {accountType} BALANCE {derivLogin ? `— ${derivLogin}` : ""}</span><span className="text-xs bg-white/10 px-2.5 py-1 rounded-full font-bold">USD ▼</span></div>
+        <p className="text-[42px] leading-none font-black mt-3 tracking-tight">${showBalance.toFixed(2)}</p>
+        <p className="text-sm mt-2 text-emerald-400 font-bold">▲ +${profit.toFixed(2)} today</p>
         <div className="flex gap-2 mt-5">
-          <button onClick={() => setModal("deposit")} className="flex-1 bg-amber-400 text-black py-3 rounded-full font-bold">Deposit</button>
-          <button onClick={() => setModal("withdraw")} className="flex-1 bg-white/10 py-3 rounded-full font-bold">Withdraw</button>
-          <button onClick={() => setModal("deposit")} className="flex-1 bg-white/10 py-3 rounded-full font-bold">Transfer</button>
+          <button onClick={() => setModal("deposit")} className="flex-1 bg-gradient-to-r from-amber-400 to-yellow-500 text-black py-3 rounded-full font-black text-sm">Deposit</button>
+          <button onClick={() => setModal("withdraw")} className="flex-1 bg-white/10 py-3 rounded-full font-bold text-sm">Withdraw</button>
+          <button onClick={() => setModal("deposit")} className="flex-1 bg-white/10 py-3 rounded-full font-bold text-sm">Transfer</button>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 px-4 mt-4">
-        <button onClick={() => setScreen("manual")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">📱</span><p className="font-bold mt-3">Manual Trading</p><p className="text-green-400 text-sm font-bold mt-2">Open →</p></button>
-        <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-red-400 text-sm font-bold mt-2">Open →</p></button>
+        <button onClick={() => setScreen("manual")} className="bg-white/[0.06] border border-white/10 rounded-[24px] p-4 text-left"><span className="text-2xl">📱</span><p className="font-bold mt-3">Manual Trading</p><p className="text-emerald-400 text-sm font-bold mt-1">Open →</p></button>
+        <button onClick={() => setScreen("bot")} className="bg-white/[0.06] border border-white/10 rounded-[24px] p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-red-400 text-sm font-bold mt-1">Open →</p></button>
       </div>
-      <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-3xl p-4">
-        {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv with Token</p><p className="text-xs">Paste your API Token from Deriv Settings.</p><input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="border rounded-xl p-3 mt-3 w-full text-black bg-white" /><button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3">🔗 Connect →</button></>}
+      <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-[24px] p-4 shadow-xl">
+        {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs font-bold opacity-80">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3 text-sm">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv with Token</p><p className="text-xs font-bold opacity-80">Paste your API Token from Deriv Settings.</p><input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="rounded-xl p-3 mt-3 w-full text-black bg-white text-sm outline-none" /><button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3 text-sm">🔗 Connect →</button></>}
         {connectMsg && <p className="text-xs font-bold mt-2">{connectMsg}</p>}
       </div>
-      {modal && <div className="fixed inset-0 bg-black/70 flex items-end z-50"><div className="bg-white text-black w-full rounded-t-[28px] p-5"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2">Real money: Go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="border rounded-xl p-4 mt-4 w-full" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="border rounded-xl p-4 mt-3 w-full" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2">Close</button></div></div>}
+      {modal && <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-end z-50"><div className="bg-[#0F1526] text-white w-full rounded-t-[28px] p-5 border-t border-white/10"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-gray-300">Real money: Go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="bg-white/[0.06] border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="bg-white/[0.06] border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-black mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2 text-gray-300">Close</button></div></div>}
     </div>
   );
 
   if (screen === "manual") return (
-    <div className="min-h-screen bg-white p-4 flex flex-col">
-      <button onClick={() => setScreen(user ? "dashboard" : "home")} className="text-left font-bold">← Back</button>
+    <div className="min-h-screen bg-[#060913] text-white p-4 flex flex-col">
+      <button onClick={() => setScreen(user ? "dashboard" : "home")} className="text-left font-bold text-gray-300">← Back</button>
       <h2 className="text-2xl font-black mt-2">Manual Trading — {accountType}</h2>
-      <div className="border rounded-xl p-4 mt-3"><p className="text-3xl font-black">{price.toFixed(2)}</p><p className="text-sm text-gray-500">Balance ${showBalance.toFixed(2)} | Profit ${profit.toFixed(2)}</p></div>
-      <p className="font-bold mt-4">Digit:</p>
-      <div className="flex flex-wrap gap-2 mt-1">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-10 h-10 rounded-full font-bold ${digit === d ? "bg-black text-white" : "bg-gray-100"}`}>{d}</button>)}</div>
-      <p className="font-bold mt-4">Stake:</p>
-      <div className="flex gap-2 mt-1">{[0.35, 1, 5].map((s) => <button key={s} onClick={() => setStake(s)} className={`px-4 py-2 rounded-full ${stake === s ? "bg-black text-white" : "bg-gray-100"}`}>${s}</button>)}</div>
-      {result && <p className="text-center font-bold mt-4 p-3 rounded-xl bg-gray-100">{result}</p>}
-      <div className="flex gap-2 mt-auto pt-4"><button onClick={() => buy("Matches")} className="flex-1 bg-green-600 text-white py-4 rounded-xl font-bold">MATCHES {digit}</button><button onClick={() => buy("Differs")} className="flex-1 bg-red-600 text-white py-4 rounded-xl font-bold">DIFFERS {digit}</button></div>
+      <div className="rounded-[24px] bg-white/[0.06] border border-white/10 p-5 mt-4"><p className="text-3xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Profit ${profit.toFixed(2)}</p></div>
+      <p className="font-bold mt-5 text-sm tracking-wide">CHOOSE DIGIT</p>
+      <div className="flex flex-wrap gap-2 mt-2">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-11 h-11 rounded-full font-bold ${digit === d ? "bg-amber-400 text-black shadow-lg" : "bg-white/10"}`}>{d}</button>)}</div>
+      <p className="font-bold mt-5 text-sm tracking-wide">STAKE</p>
+      <div className="flex gap-2 mt-2">{[0.35, 1, 5].map((s) => <button key={s} onClick={() => setStake(s)} className={`px-5 py-2.5 rounded-full font-bold text-sm ${stake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+      {result && <p className="text-center font-bold mt-4 p-3 rounded-xl bg-white/10">{result}</p>}
+      <div className="flex gap-2 mt-auto pt-4"><button onClick={() => buy("Matches")} className="flex-1 bg-emerald-500 py-4 rounded-2xl font-black">MATCHES {digit}</button><button onClick={() => buy("Differs")} className="flex-1 bg-red-500 py-4 rounded-2xl font-black">DIFFERS {digit}</button></div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-white p-4 flex flex-col">
-      <button onClick={() => setScreen("dashboard")} className="text-left font-bold">← Back</button>
+    <div className="min-h-screen bg-[#060913] text-white p-4 flex flex-col">
+      <button onClick={() => setScreen("dashboard")} className="text-left font-bold text-gray-300">← Back</button>
       <h2 className="text-2xl font-black mt-2">Bot Trading — {accountType}</h2>
-      <div className="border rounded-xl p-4 mt-3"><p className="text-3xl font-black">{price.toFixed(2)}</p><p className="text-sm text-gray-500">Balance ${showBalance.toFixed(2)} | Bot Profit ${botProfit.toFixed(2)}</p></div>
-      <div className="flex border rounded-xl overflow-hidden mt-6">
-        <button onClick={() => setRunning(!running)} className={`px-6 py-4 font-bold text-white ${running ? "bg-red-600" : "bg-red-300"}`}>{running ? "■ Stop" : "▶ Run"}</button>
-        <div className="flex-1 flex items-center justify-center font-bold">{running ? `Bot Running ${accountType}...` : "Bot Stopped"}</div>
+      <div className="rounded-[24px] bg-white/[0.06] border border-white/10 p-5 mt-4"><p className="text-3xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Bot Profit ${botProfit.toFixed(2)}</p></div>
+      <div className="flex border border-white/10 rounded-2xl overflow-hidden mt-6 bg-white/[0.06]">
+        <button onClick={() => setRunning(!running)} className={`px-6 py-4 font-black text-white ${running ? "bg-red-600" : "bg-red-400"}`}>{running ? "■ Stop" : "▶ Run"}</button>
+        <div className="flex-1 flex items-center justify-center font-bold text-sm">{running ? `Bot Running ${accountType}...` : "Bot Stopped"}</div>
       </div>
     </div>
   );
