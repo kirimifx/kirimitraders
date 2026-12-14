@@ -24,6 +24,13 @@ export default function App() {
   const [derivLogin, setDerivLogin] = useState("");
   const [connectMsg, setConnectMsg] = useState("");
   const [tokenInput, setTokenInput] = useState("");
+  // SPEEDBOT
+  const [speedRunning, setSpeedRunning] = useState(false);
+  const [speedProfit, setSpeedProfit] = useState(0);
+  const [speedTrades, setSpeedTrades] = useState(0);
+  const [speedWins, setSpeedWins] = useState(0);
+  const [speedStake, setSpeedStake] = useState(0.35);
+  const [speedLog, setSpeedLog] = useState<string[]>([]);
   const wsRef = useRef<any>(null);
 
   useEffect(() => {
@@ -75,6 +82,22 @@ export default function App() {
     return () => clearInterval(id);
   }, [running, stake, accountType]);
 
+  // SPEEDBOT ENGINE — 1 trade every 1 sec, DIFFERS strategy
+  useEffect(() => {
+    if (!speedRunning) return;
+    const id = setInterval(() => {
+      const last = Math.floor(price) % 10;
+      const win = last !== parseInt(digit);
+      const amt = win ? +(speedStake * 0.85).toFixed(2) : -speedStake;
+      setSpeedProfit((p) => +(p + amt).toFixed(2));
+      setSpeedTrades((t) => t + 1);
+      if (win) setSpeedWins((w) => w + 1);
+      if (accountType === "DEMO") setBalance((b) => +(b + amt).toFixed(2));
+      setSpeedLog((l) => [`${win ? "✅ WIN" : "❌ LOSS"} Digit ${last} ${amt >= 0 ? "+" : ""}$${amt.toFixed(2)}` , ...l].slice(0, 8));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [speedRunning, speedStake, digit, price, accountType]);
+
   const signup = () => {
     if (!email || !pass) return alert("Enter email + password first");
     const u = { email, balance: 1000 };
@@ -122,7 +145,6 @@ export default function App() {
     alert(`Demo Withdraw $${a} removed`);
     setModal(""); setAmount(""); setPhone("");
   };
-  // FIXED: REAL shows $0.00 when Deriv not connected, DEMO shows fake $1000
   const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
   const isRealConnected = accountType === "REAL" && derivBalance !== null;
 
@@ -132,11 +154,11 @@ export default function App() {
       <div className="flex-1 flex flex-col px-6 pt-6 pb-8">
         <span className="text-[11px] tracking-[0.25em] text-amber-400 font-bold">PREMIUM TRADING • DERIV</span>
         <h1 className="text-[42px] leading-[1.05] font-black mt-3">Trade Smart.<br /><span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Trade With Kirimi.</span></h1>
-        <p className="text-gray-400 mt-3 text-[15px] leading-relaxed">Manual + Bot trading. Real + Demo. Built for fast, clean execution.</p>
+        <p className="text-gray-400 mt-3 text-[15px] leading-relaxed">Manual + Bot + SpeedBot trading. Real + Demo.</p>
         <div className="mt-6 rounded-[24px] bg-white/[0.06] border border-white/10 p-5 backdrop-blur">
           <div className="flex justify-between items-center"><span className="text-xs text-gray-400 font-bold tracking-widest">XAU / USD • LIVE</span><span className="text-xs text-emerald-400 font-bold">▲ +0.42%</span></div>
           <p className="text-4xl font-black mt-2 tracking-tight">${price.toFixed(2)}</p>
-          <div className="flex gap-2 mt-4"><span className="text-[11px] bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded-full font-bold">● Bot Ready</span><span className="text-[11px] bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-full font-bold">● Demo + Real</span><span className="text-[11px] bg-white/10 px-2.5 py-1 rounded-full font-bold">● M-Pesa</span></div>
+          <div className="flex gap-2 mt-4"><span className="text-[11px] bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded-full font-bold">● SpeedBot Ready</span><span className="text-[11px] bg-amber-500/15 text-amber-300 px-2.5 py-1 rounded-full font-bold">● Demo + Real</span><span className="text-[11px] bg-white/10 px-2.5 py-1 rounded-full font-bold">● M-Pesa</span></div>
         </div>
         <button onClick={() => setScreen("auth")} className="w-full mt-6 bg-gradient-to-r from-amber-400 to-yellow-500 text-black py-4 rounded-2xl font-black shadow-[0_10px_30px_rgba(251,191,36,0.35)]">Log in / Sign up →</button>
         <div className="mt-4 rounded-2xl bg-white/[0.06] border border-white/10 p-4">
@@ -194,11 +216,39 @@ export default function App() {
         <button onClick={() => setScreen("manual")} className="bg-white/[0.06] border border-white/10 rounded-[24px] p-4 text-left"><span className="text-2xl">📱</span><p className="font-bold mt-3">Manual Trading</p><p className="text-emerald-400 text-sm font-bold mt-1">Open →</p></button>
         <button onClick={() => setScreen("bot")} className="bg-white/[0.06] border border-white/10 rounded-[24px] p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-3">Bot Trading</p><p className="text-red-400 text-sm font-bold mt-1">Open →</p></button>
       </div>
+      <button onClick={() => setScreen("speedbot")} className="mx-4 mt-3 bg-gradient-to-r from-violet-500 to-fuchsia-500 rounded-[24px] p-4 text-left flex justify-between items-center shadow-xl">
+        <div><p className="font-black text-lg">⚡ SpeedBot</p><p className="text-xs opacity-80 font-bold">1 trade / sec • Fast DIFFERS • {speedRunning ? "RUNNING" : "Stopped"} • Profit ${speedProfit.toFixed(2)}</p></div>
+        <span className="text-2xl">→</span>
+      </button>
       <div className="mx-4 mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-[24px] p-4 shadow-xl">
         {derivLogin ? <><p className="font-black">✅ Connected to Deriv</p><p className="text-xs font-bold opacity-80">{derivLogin} — Balance ${derivBalance}</p><button onClick={disconnectDeriv} className="w-full bg-black text-white py-3 rounded-xl font-bold mt-3 text-sm">Disconnect Deriv</button></> : <><p className="font-black">Connect Deriv with Token</p><p className="text-xs font-bold opacity-80">Paste your API Token from Deriv Settings.</p><input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="rounded-xl p-3 mt-3 w-full text-black bg-white text-sm outline-none" /><button onClick={loginWithToken} className="w-full bg-[#FF444F] text-white py-3 rounded-xl font-bold mt-3 text-sm">🔗 Connect →</button></>}
         {connectMsg && <p className="text-xs font-bold mt-2">{connectMsg}</p>}
       </div>
       {modal && <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-end z-50"><div className="bg-[#0F1526] text-white w-full rounded-t-[28px] p-5 border-t border-white/10"><h3 className="text-2xl font-black capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-gray-300">Real money: Go to Deriv App {">"} Cashier {">"} {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="bg-white/[0.06] border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="bg-white/[0.06] border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-black mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-bold mt-2 text-gray-300">Close</button></div></div>}
+    </div>
+  );
+
+  if (screen === "speedbot") return (
+    <div className="min-h-screen bg-[#060913] text-white p-4 flex flex-col">
+      <button onClick={() => setScreen("dashboard")} className="text-left font-bold text-gray-300">← Back</button>
+      <div className="flex items-center gap-2 mt-3"><span className="text-3xl">⚡</span><div><h2 className="text-2xl font-black leading-none">SpeedBot</h2><p className="text-xs text-gray-400 mt-1">Fast DIFFERS • 1 trade / second • {accountType}</p></div><span className={`ml-auto text-xs font-bold px-3 py-1.5 rounded-full ${speedRunning ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-gray-300"}`}>{speedRunning ? "● RUNNING" : "● STOPPED"}</span></div>
+      <div className="rounded-[24px] bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 border border-violet-400/20 p-5 mt-4">
+        <p className="text-xs text-gray-300 font-bold tracking-widest">SPEEDBOT PROFIT</p>
+        <p className={`text-4xl font-black mt-1 ${speedProfit >= 0 ? "text-emerald-400" : "text-red-400"}`}>{speedProfit >= 0 ? "+" : ""}${speedProfit.toFixed(2)}</p>
+        <div className="flex gap-4 mt-3 text-sm"><span>Trades: <b>{speedTrades}</b></span><span>Wins: <b className="text-emerald-400">{speedWins}</b></span><span>Balance: <b>${showBalance.toFixed(2)}</b></span></div>
+      </div>
+      <div className="rounded-[24px] bg-white/[0.06] border border-white/10 p-4 mt-3"><p className="text-xs font-bold text-gray-400 tracking-widest">PRICE</p><p className="text-3xl font-black mt-1">${price.toFixed(2)}</p><p className="text-xs text-gray-400 mt-1">Last digit {Math.floor(price) % 10} • DIFFERS {digit} = WIN if last digit ≠ {digit}</p></div>
+      <p className="font-bold mt-4 text-sm">DIFFERS DIGIT:</p>
+      <div className="flex flex-wrap gap-2 mt-2">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-10 h-10 rounded-full font-bold ${digit === d ? "bg-violet-500 text-white shadow-lg" : "bg-white/10"}`}>{d}</button>)}</div>
+      <p className="font-bold mt-4 text-sm">STAKE / TRADE:</p>
+      <div className="flex gap-2 mt-2">{[0.35, 0.5, 1, 2].map((s) => <button key={s} onClick={() => setSpeedStake(s)} className={`px-4 py-2.5 rounded-full font-bold text-sm ${speedStake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+      {accountType === "REAL" && !isRealConnected && <p className="text-xs font-bold text-red-400 mt-3 bg-red-500/10 p-3 rounded-xl">REAL is $0.00 — Connect Deriv or switch to DEMO. SpeedBot will not trade real money until connected.</p>}
+      <div className="flex gap-2 mt-4">
+        <button onClick={() => { if (accountType === "REAL" && derivBalance === null) return alert("Connect Deriv Real first or switch to DEMO"); setSpeedRunning(!speedRunning); }} className={`flex-1 py-4 rounded-2xl font-black ${speedRunning ? "bg-red-600" : "bg-gradient-to-r from-violet-500 to-fuchsia-500"}`}>{speedRunning ? "■ STOP SPEEDBOT" : "▶ START SPEEDBOT"}</button>
+        <button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-5 py-4 rounded-2xl font-bold bg-white/10">Reset</button>
+      </div>
+      <div className="mt-4"><p className="font-bold text-sm mb-2">Live Log:</p>{speedLog.length === 0 ? <p className="text-xs text-gray-500 bg-white/[0.05] p-3 rounded-xl">No trades yet. Tap START.</p> : speedLog.map((l, i) => <p key={i} className="text-xs font-bold bg-white/[0.05] p-2.5 rounded-xl mb-1.5">{l}</p>)}</div>
+      <p className="text-center text-[11px] text-gray-500 mt-4">SpeedBot trades fast — start with $0.35 on DEMO.</p>
     </div>
   );
 
