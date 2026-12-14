@@ -10,8 +10,12 @@
   },
   "dependencies": {
     "@deriv-com/quill-ui": "^1.18.1",
+    "@radix-ui/react-label": "^2.1.1",
+    "@radix-ui/react-slot": "^1.1.1",
     "@tanstack/react-query": "^5.62.7",
     "autoprefixer": "^10.4.20",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "lucide-react": "^0.469.0",
     "next": "^15.1.4",
     "next-themes": "^0.4.4",
@@ -22,6 +26,7 @@
     "react-router": "^7.1.1",
     "react-transition-group": "^4.4.5",
     "sonner": "^1.7.2",
+    "tailwind-merge": "^2.5.5",
     "tailwindcss": "^3.4.17"
   },
   "devDependencies": {
