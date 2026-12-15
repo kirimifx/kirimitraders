@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { buildFaviconUri } from '@/lib/build-favicon-uri';
 import { getLogoSrc } from '@/lib/get-logo-src';
 import { inter, FONT_CLASS_MAP } from '@/lib/fonts';
+import { TemplateLayout } from '@/components/custom/template-layout';
 import { LogoSrcProvider } from '@/components/custom/logo-src-provider';
 import '@/app/globals.css';
 import './globals.css';
@@ -32,12 +33,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${fontClass} bg-background w-full max-w-[100vw] overflow-x-hidden`}
-        style={{ margin: 0, padding: 0, touchAction: 'pan-y', overscrollBehaviorY: 'contain', boxSizing: 'border-box' }}
+        className={`${fontClass} bg-background`}
+        style={{ margin: 0, padding: 0, width: '100%', maxWidth: '100vw', overflowX: 'hidden', overflowY: 'auto', height: 'auto', minHeight: '100dvh', touchAction: 'pan-y' }}
       >
-        <div style={{ width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box' }}>
+        <style>{`
+          html, body, #__next { height: auto !important; min-height: 100dvh !important; overflow-y: auto !important; overflow-x: hidden !important; }
+          body > div, main, [class*="TemplateLayout"], [class*="template"] { height: auto !important; max-height: none !important; overflow: visible !important; overflow-y: auto !important; }
+          * { overscroll-behavior-y: auto !important; }
+        `}</style>
+        <TemplateLayout>
           <LogoSrcProvider logoSrc={logoSrc}>{children}</LogoSrcProvider>
-        </div>
+        </TemplateLayout>
       </body>
     </html>
   );
