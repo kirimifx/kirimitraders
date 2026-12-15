@@ -51,14 +51,9 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  // DIGIT % TRACKER - count last digit every price tick
   useEffect(() => {
     const last = Math.floor(price) % 10;
-    setDigitCounts((c) => {
-      const n = [...c];
-      n[last] += 1;
-      return n;
-    });
+    setDigitCounts((c) => { const n = [...c]; n[last] += 1; return n; });
   }, [price]);
 
   const totalDigits = digitCounts.reduce((a, b) => a + b, 0);
@@ -67,8 +62,8 @@ export default function App() {
   const minPct = Math.min(...digitPct);
   const getDigitColor = (d: number) => {
     const p = digitPct[d];
-    if (p === maxPct) return "bg-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.6)]";
-    if (p === minPct) return "bg-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.6)]";
+    if (p === maxPct) return "bg-emerald-500 text-white";
+    if (p === minPct) return "bg-red-500 text-white";
     if (p >= 12) return "bg-emerald-500/30 text-emerald-300 border border-emerald-500/40";
     if (p <= 8) return "bg-red-500/20 text-red-300 border border-red-500/40";
     return "bg-white/10 text-white";
@@ -177,15 +172,14 @@ export default function App() {
   const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
   const isRealConnected = accountType === "REAL" && derivBalance !== null;
 
-  // DIGIT % GRID - reuse in Manual + SpeedBot
   const DigitGrid = ({ compact }: any) => (
     <div>
-      <div className="flex justify-between items-center"><p className="font-bold text-sm">DIGITS % <span className="text-[10px] font-bold text-gray-400">• Last {totalDigits} ticks</span></p><span className="text-[10px] font-bold"><span className="text-emerald-400">● Most</span> <span className="text-red-400">● Least</span></span></div>
-      <div className="grid grid-cols-5 gap-2 mt-2">
+      <div className="flex justify-between items-center gap-2"><p className="font-bold text-sm">DIGITS % <span className="text-[10px] font-bold text-gray-400">• Last {totalDigits}</span></p><span className="text-[10px] font-bold whitespace-nowrap"><span className="text-emerald-400">● Most</span> <span className="text-red-400">● Least</span></span></div>
+      <div className="grid grid-cols-5 gap-1.5 mt-2">
         {["0","1","2","3","4","5","6","7","8","9"].map((d) => {
           const di = parseInt(d);
           return (
-            <button key={d} onClick={() => setDigit(d)} className={`rounded-xl p-2 text-center ${digit === d ? "ring-2 ring-amber-400 " : ""} ${getDigitColor(di)}`}>
+            <button key={d} onClick={() => setDigit(d)} className={`rounded-xl p-2 text-center min-w-0 ${digit === d ? "ring-2 ring-amber-400 " : ""} ${getDigitColor(di)}`}>
               <p className="font-black text-lg leading-none">{d}</p>
               <p className="text-[11px] font-black mt-1">{digitPct[di]}%</p>
               <div className="h-1.5 bg-black/30 rounded-full mt-1.5 overflow-hidden"><div className="h-full bg-white/80 rounded-full" style={{ width: `${Math.min(100, digitPct[di] * 6)}%` }} /></div>
@@ -193,7 +187,7 @@ export default function App() {
           );
         })}
       </div>
-      <p className="text-[11px] text-gray-400 mt-2">🟢 Most appearing: <b className="text-emerald-400">Digit {digitPct.indexOf(maxPct)} — {maxPct}%</b> • 🔴 Least: <b className="text-red-400">Digit {digitPct.indexOf(minPct)} — {minPct}%</b></p>
+      <p className="text-[11px] text-gray-400 mt-2">🟢 Most: <b className="text-emerald-400">Digit {digitPct.indexOf(maxPct)} — {maxPct}%</b> • 🔴 Least: <b className="text-red-400">Digit {digitPct.indexOf(minPct)} — {minPct}%</b></p>
     </div>
   );
 
@@ -219,7 +213,7 @@ export default function App() {
   );
 
   const TopBar = ({ title }: any) => (
-    <div className="px-3 md:px-8 py-3 border-b border-white/10 bg-[#060913] w-full max-w-full overflow-hidden">
+    <div className="px-3 md:px-8 py-3 border-b border-white/10 bg-[#060913] w-full max-w-full">
       <div className="flex items-center justify-between gap-2 w-full max-w-full">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <div className="md:hidden w-8 h-8 rounded-lg bg-amber-400 text-black font-black flex items-center justify-center shrink-0 text-sm">K</div>
@@ -235,7 +229,7 @@ export default function App() {
   );
 
   const MobileNav = () => (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0B0F1E]/95 backdrop-blur border-t border-white/10 flex justify-around py-2.5 px-2 z-30 w-full max-w-full">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0B0F1E] border-t border-white/10 flex justify-around py-2.5 px-2 z-30 w-full">
       {[["dashboard","🏠","Home"],["manual","📈","Manual"],["bot","🤖","Bot"],["speedbot","⚡","Speed"]].map(([s,icon,label]:any) => (
         <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 text-[11px] font-bold px-2 ${screen===s ? "text-amber-400" : "text-gray-400"}`}><span className="text-xl">{icon}</span>{label}</button>
       ))}
@@ -243,7 +237,7 @@ export default function App() {
   );
 
   if (screen === "home") return (
-    <div className="min-h-screen bg-[#060913] text-white w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white w-full">
       <div className="max-w-[1200px] mx-auto px-4 md:px-8 py-5 flex justify-between items-center gap-2 w-full"><div className="flex items-center gap-2 min-w-0"><div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-lg">K</div><span className="font-black tracking-tight text-base truncate">KIRIMI<span className="text-amber-400">TRADERS</span></span></div><div className="flex gap-2 shrink-0"><button onClick={() => setScreen("manual")} className="hidden md:block px-4 py-2 rounded-full font-bold text-sm bg-white/10">Demo</button><button onClick={() => setScreen("auth")} className="px-3 py-2.5 rounded-full font-black text-sm bg-amber-400 text-black whitespace-nowrap">Log in →</button></div></div>
       <div className="max-w-[1200px] mx-auto px-4 md:px-8 grid md:grid-cols-2 gap-6 items-center py-8 md:py-16 pb-20 w-full">
         <div className="min-w-0"><span className="text-[11px] tracking-[0.25em] text-amber-400 font-bold">PREMIUM TRADING • DERIV • WEB APP</span><h1 className="text-[38px] md:text-[64px] leading-[0.95] font-black mt-4">Trade Smart.<br /><span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Trade With Kirimi.</span></h1><p className="text-gray-400 mt-4 text-[15px] md:text-lg leading-relaxed">Rise/Fall • Over/Under • Even/Odd • Digits % • Super SpeedBot. Real + Demo.</p><div className="flex gap-2 mt-6"><button onClick={() => setScreen("auth")} className="bg-amber-400 text-black px-5 py-3.5 rounded-full font-black text-sm whitespace-nowrap">Start Trading →</button><button onClick={() => setScreen("manual")} className="bg-white/10 px-5 py-3.5 rounded-full font-bold text-sm whitespace-nowrap">Try Demo</button></div></div>
@@ -261,7 +255,7 @@ export default function App() {
   );
 
   if (screen === "auth") return (
-    <div className="min-h-screen bg-[#060913] text-white flex items-start md:items-center justify-center p-4 w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white flex items-start md:items-center justify-center p-4 w-full">
       <div className="w-full max-w-[440px] bg-[#0B0F1E] border border-white/10 rounded-[28px] p-5 md:p-8 shadow-2xl my-4">
         <button onClick={() => setScreen("home")} className="font-bold text-gray-300 text-sm">← Back to Home</button>
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-xl mt-6">K</div>
@@ -279,9 +273,9 @@ export default function App() {
   );
 
   if (screen === "dashboard") return (
-    <div className="min-h-screen bg-[#060913] text-white flex flex-col md:flex-row w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white md:flex w-full">
       <Nav active="dashboard" />
-      <div className="flex-1 w-full max-w-full min-w-0 pb-[110px] md:pb-8 overflow-x-hidden">
+      <div className="flex-1 w-full min-w-0 pb-[110px] md:pb-8">
         <TopBar title={`Good Evening, ${user?.email?.split("@")[0] || derivLogin || "Trader"}`} />
         <div className="p-3 md:p-8 max-w-[1100px] mx-auto w-full">
           <div className="grid md:grid-cols-3 gap-3 md:gap-4">
@@ -314,9 +308,9 @@ export default function App() {
   );
 
   if (screen === "speedbot") return (
-    <div className="min-h-screen bg-[#060913] text-white flex flex-col md:flex-row w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white md:flex w-full">
       <Nav active="speedbot" />
-      <div className="flex-1 w-full max-w-full min-w-0 pb-[110px] md:pb-8 overflow-x-hidden"><TopBar title="Super SpeedBot" />
+      <div className="flex-1 w-full min-w-0 pb-[110px] md:pb-8"><TopBar title="Super SpeedBot" />
         <div className="p-3 md:p-8 max-w-[900px] mx-auto grid md:grid-cols-2 gap-3 md:gap-4 w-full">
           <div className="min-w-0"><div className="rounded-[24px] bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 border border-violet-400/20 p-4 md:p-5 w-full"><p className="text-xs text-gray-300 font-bold tracking-widest">SUPER SPEEDBOT PROFIT • {speedMode}</p><p className={`text-4xl md:text-5xl font-black mt-2 ${speedProfit >= 0 ? "text-emerald-400" : "text-red-400"}`}>{speedProfit >= 0 ? "+" : ""}${speedProfit.toFixed(2)}</p><div className="flex gap-3 mt-3 text-sm"><span>Trades: <b>{speedTrades}</b></span><span>Wins: <b className="text-emerald-400">{speedWins}</b></span><span>Balance: <b>${showBalance.toFixed(2)}</b></span></div></div>
           <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 mt-3 md:mt-4 w-full"><p className="text-xs font-bold text-gray-400 tracking-widest">XAU / USD</p><p className="text-3xl md:text-4xl font-black mt-1">${price.toFixed(2)}</p><p className="text-xs text-gray-400 mt-1">DIFFERS {digit} = WIN if digit ≠ {digit}</p></div></div>
@@ -334,9 +328,9 @@ export default function App() {
   );
 
   if (screen === "manual") return (
-    <div className="min-h-screen bg-[#060913] text-white flex flex-col md:flex-row w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white md:flex w-full">
       <Nav active="manual" />
-      <div className="flex-1 w-full max-w-full min-w-0 pb-[110px] md:pb-8 overflow-x-hidden">
+      <div className="flex-1 w-full min-w-0 pb-[180px] md:pb-8">
         <TopBar title="Manual Trading" />
         <div className="p-3 md:p-8 max-w-[1000px] mx-auto w-full">
           <div className="grid md:grid-cols-2 gap-3 md:gap-4">
@@ -352,21 +346,25 @@ export default function App() {
               <p className="font-bold text-sm tracking-wide">TRADE TYPE</p>
               <div className="grid grid-cols-2 gap-2 mt-2">
                 {[["DIGITS","🔢 Digits"],["RISEFALL","📈 Rise / Fall"],["OVERUNDER","⬆️ Over / Under"],["EVENODD","⚖️ Even / Odd"]].map(([t,label]:any) => (
-                  <button key={t} onClick={() => setTradeType(t)} className={`py-3 px-2 rounded-xl font-bold text-sm ${tradeType===t ? "bg-amber-400 text-black" : "bg-white/10"}`}>{label}</button>
+                  <button key={t} onClick={() => setTradeType(t)} className={`py-3 px-1 rounded-xl font-bold text-[13px] ${tradeType===t ? "bg-amber-400 text-black" : "bg-white/10"}`}>{label}</button>
                 ))}
               </div>
-              {(tradeType === "DIGITS" || tradeType === "OVERUNDER") && <div className="mt-4"><DigitGrid compact /></div>}
-              {tradeType === "RISEFALL" && <p className="text-xs text-gray-400 mt-4 bg-white/[0.05] p-3 rounded-xl">Rise = Price goes UP from ${prevPrice.toFixed(2)} • Fall = Price goes DOWN.</p>}
-              {tradeType === "EVENODD" && <p className="text-xs text-gray-400 mt-4 bg-white/[0.05] p-3 rounded-xl">Even = 0,2,4,6,8 • Odd = 1,3,5,7,9 • Current: <b className="text-white">{Math.floor(price) % 10}</b></p>}
-              {tradeType !== "DIGITS" && tradeType !== "OVERUNDER" && <div className="mt-4"><DigitGrid compact /></div>}
-              <p className="font-bold mt-5 text-sm tracking-wide">STAKE</p>
-              <div className="flex gap-2 mt-2">{[0.35, 1, 5].map((s) => <button key={s} onClick={() => setStake(s)} className={`px-5 py-2.5 rounded-full font-bold text-sm ${stake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
-              <div className="flex gap-2 mt-6">
-                {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="flex-1 bg-emerald-500 py-4 rounded-2xl font-black text-sm">MATCHES {digit}</button><button onClick={() => buy("Differs")} className="flex-1 bg-red-500 py-4 rounded-2xl font-black text-sm">DIFFERS {digit}</button></>}
-                {tradeType === "RISEFALL" && <><button onClick={() => buy("Rise")} className="flex-1 bg-emerald-500 py-4 rounded-2xl font-black text-sm">📈 RISE</button><button onClick={() => buy("Fall")} className="flex-1 bg-red-500 py-4 rounded-2xl font-black text-sm">📉 FALL</button></>}
-                {tradeType === "OVERUNDER" && <><button onClick={() => buy("Over")} className="flex-1 bg-emerald-500 py-4 rounded-2xl font-black text-sm">OVER {digit}</button><button onClick={() => buy("Under")} className="flex-1 bg-red-500 py-4 rounded-2xl font-black text-sm">UNDER {digit}</button></>}
-                {tradeType === "EVENODD" && <><button onClick={() => buy("Even")} className="flex-1 bg-emerald-500 py-4 rounded-2xl font-black text-sm">EVEN</button><button onClick={() => buy("Odd")} className="flex-1 bg-red-500 py-4 rounded-2xl font-black text-sm">ODD</button></>}
-              </div>
+              <div className="mt-4"><DigitGrid compact /></div>
+              {tradeType === "RISEFALL" && <p className="text-xs text-gray-400 mt-3 bg-white/[0.05] p-3 rounded-xl">Rise = Price goes UP from ${prevPrice.toFixed(2)} • Fall = Price goes DOWN.</p>}
+              {tradeType === "EVENODD" && <p className="text-xs text-gray-400 mt-3 bg-white/[0.05] p-3 rounded-xl">Even = 0,2,4,6,8 • Odd = 1,3,5,7,9 • Current: <b className="text-white">{Math.floor(price) % 10}</b></p>}
+            </div>
+          </div>
+        </div>
+        {/* STICKY STAKE BAR - always visible, no need to scroll to stake */}
+        <div className="fixed left-0 right-0 bottom-[62px] md:bottom-4 z-20 px-3">
+          <div className="max-w-[1000px] mx-auto bg-[#12182E] border border-white/15 rounded-[20px] p-3 shadow-2xl">
+            <div className="flex items-center justify-between gap-2"><p className="font-bold text-sm">STAKE: <span className="text-amber-400">${stake}</span> • Digit {digit} • {tradeType}</p><p className="text-[11px] text-gray-400">Scroll ↑ for digits</p></div>
+            <div className="flex gap-2 mt-2">{[0.35, 1, 5].map((s) => <button key={s} onClick={() => setStake(s)} className={`flex-1 py-2.5 rounded-full font-bold text-sm ${stake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+            <div className="flex gap-2 mt-2">
+              {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="flex-1 bg-emerald-500 py-3.5 rounded-2xl font-black text-sm">MATCHES {digit}</button><button onClick={() => buy("Differs")} className="flex-1 bg-red-500 py-3.5 rounded-2xl font-black text-sm">DIFFERS {digit}</button></>}
+              {tradeType === "RISEFALL" && <><button onClick={() => buy("Rise")} className="flex-1 bg-emerald-500 py-3.5 rounded-2xl font-black text-sm">📈 RISE</button><button onClick={() => buy("Fall")} className="flex-1 bg-red-500 py-3.5 rounded-2xl font-black text-sm">📉 FALL</button></>}
+              {tradeType === "OVERUNDER" && <><button onClick={() => buy("Over")} className="flex-1 bg-emerald-500 py-3.5 rounded-2xl font-black text-sm">OVER {digit}</button><button onClick={() => buy("Under")} className="flex-1 bg-red-500 py-3.5 rounded-2xl font-black text-sm">UNDER {digit}</button></>}
+              {tradeType === "EVENODD" && <><button onClick={() => buy("Even")} className="flex-1 bg-emerald-500 py-3.5 rounded-2xl font-black text-sm">EVEN</button><button onClick={() => buy("Odd")} className="flex-1 bg-red-500 py-3.5 rounded-2xl font-black text-sm">ODD</button></>}
             </div>
           </div>
         </div>
@@ -375,9 +373,9 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#060913] text-white flex flex-col md:flex-row w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#060913] text-white md:flex w-full">
       <Nav active="bot" />
-      <div className="flex-1 w-full max-w-full min-w-0 pb-[110px] md:pb-8 overflow-x-hidden"><TopBar title="Bot Trading" />
+      <div className="flex-1 w-full min-w-0 pb-[110px] md:pb-8"><TopBar title="Bot Trading" />
         <div className="p-3 md:p-8 max-w-[800px] mx-auto w-full">
           <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 w-full"><p className="text-3xl md:text-4xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Bot Profit ${botProfit.toFixed(2)}</p></div>
           <div className="flex border border-white/10 rounded-2xl overflow-hidden mt-4 bg-white/[0.05] w-full"><button onClick={() => setRunning(!running)} className={`px-5 py-4 font-black text-white shrink-0 text-sm ${running ? "bg-red-600" : "bg-red-400"}`}>{running ? "■ Stop" : "▶ Run"}</button><div className="flex-1 flex items-center justify-center font-bold text-sm px-2">{running ? `Bot Running ${accountType}...` : "Bot Stopped"}</div></div>
