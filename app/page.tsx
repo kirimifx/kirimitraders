@@ -47,7 +47,6 @@ export default function App() {
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
-  // STEPPER - no keyboard needed
   const changeStake = (d: number) => { const n = Math.max(0.35, +(stake + d).toFixed(2)); setStake(n); setStakeInput(String(n)); };
   const changeSpeedStake = (d: number) => { const n = Math.max(0.35, +(speedStake + d).toFixed(2)); setSpeedStake(n); setSpeedStakeInput(String(n)); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -155,9 +154,9 @@ export default function App() {
   };
 
   const Page = ({ children }: any) => (
-    <div className="bg-[#070B14] text-white w-full max-w-full box-border" style={{ minHeight: "100vh", overflowY: "auto", overflowX: "hidden", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
-      <style>{`html,body{overflow-y:auto !important;height:auto !important;}`}</style>
-      <div className="w-full max-w-full mx-auto px-3 pb-[180px] box-border">{children}</div>
+    <div className="bg-[#070B14] text-white w-full box-border" style={{ minHeight: "100vh", overflowY: "auto", overflowX: "hidden", touchAction: "pan-y", maxWidth: "100vw", width: "100vw", marginLeft: "0", paddingLeft: "0" }}>
+      <style>{`html,body{overflow-y:auto !important;overflow-x:hidden !important;height:auto !important;width:100vw !important;max-width:100vw !important;margin:0 !important;padding:0 !important;} *,*::before,*::after{box-sizing:border-box !important;max-width:100vw !important;} main,div[class*="Template"],div[class*="template"],aside,nav{margin-left:0 !important;padding-left:0 !important;max-width:100vw !important;}`}</style>
+      <div className="w-full mx-auto px-2 pb-[180px] box-border" style={{ maxWidth: "100vw" }}>{children}</div>
     </div>
   );
 
@@ -184,7 +183,7 @@ export default function App() {
   );
 
   const AccountBar = () => (
-    <div className="py-3 w-full max-w-full box-border">
+    <div className="py-3 w-full box-border" style={{ minWidth: 0 }}>
       <div className="flex items-center gap-2 w-full">
         <div className="w-9 h-9 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center shrink-0">K</div>
         <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight truncate">KIRIMI TRADERS</p><p className="text-[11px] text-slate-400 truncate">{derivLogin || user?.email || "Demo • Real • Deriv"}</p></div>
@@ -197,9 +196,9 @@ export default function App() {
       </div>
       <div className="flex justify-between items-center mt-2 px-1"><span className="text-xs text-slate-400">Balance:</span><span className="text-sm font-bold">${showBalance.toFixed(2)} USD {isAuthorized ? "• LIVE" : "• DEMO"}</span></div>
       <p className="text-xs font-bold mt-3 mb-1.5">MARKETS TO TRADE — Tap one:</p>
-      <div className="flex flex-wrap gap-2 w-full">
+      <div className="flex flex-wrap gap-1.5 w-full">
         {["R_10","R_25","R_50","R_75","R_100","1HZ100V"].map((s) => (
-          <button key={s} onClick={() => setSymbol(s)} className={`px-3 py-2.5 rounded-full text-xs font-bold whitespace-nowrap ${symbol===s ? "bg-white text-black" : "bg-white/10 text-white"}`}>{s === "1HZ100V" ? "V100(1s)" : s}</button>
+          <button key={s} onClick={() => setSymbol(s)} className={`px-2.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap ${symbol===s ? "bg-white text-black" : "bg-white/10 text-white"}`}>{s === "1HZ100V" ? "V100(1s)" : s}</button>
         ))}
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">Now trading: <b className="text-white">{symbol}</b> • Price ${displayPrice.toFixed(2)} • {isAuthorized ? "REAL LIVE ticks" : "DEMO ticks"}</p>
@@ -207,8 +206,8 @@ export default function App() {
   );
 
   const BottomNav = () => (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0B101F] border-t border-white/10 w-full">
-      <div className="w-full max-w-full mx-auto flex justify-around py-2 px-1 box-border">
+    <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0B101F] border-t border-white/10 w-full" style={{ maxWidth: "100vw" }}>
+      <div className="w-full mx-auto flex justify-around py-2 px-1 box-border" style={{ maxWidth: "100vw" }}>
         {[["dashboard","Home","🏠"],["manual","Manual","📈"],["bot","Bot","🤖"],["speedbot","Speed","⚡"],["auth","Login","👤"]].map(([s,label,icon]:any) => (
           <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold min-w-0 ${screen===s ? "text-amber-400 bg-amber-400/10" : "text-slate-400"}`}><span className="text-lg">{icon}</span>{label}</button>
         ))}
@@ -217,12 +216,12 @@ export default function App() {
   );
 
   const DigitGrid = () => (
-    <div className="bg-white/5 border border-white/10 rounded-2xl p-3 w-full box-border">
+    <div className="bg-white/5 border border-white/10 rounded-2xl p-2 w-full box-border" style={{ minWidth: 0 }}>
       <div className="flex justify-between"><p className="text-sm font-bold">Digits • %</p><p className="text-[11px] text-slate-400">{totalDigits} ticks</p></div>
-      <div className="grid grid-cols-5 gap-1.5 mt-2">
+      <div className="grid grid-cols-5 gap-1 mt-2 w-full" style={{ minWidth: 0 }}>
         {["0","1","2","3","4","5","6","7","8","9"].map((d) => {
           const di = parseInt(d); const p = digitPct[di];
-          return <button key={d} onClick={() => setDigit(d)} className={`rounded-xl py-2 px-1 text-center border ${digit===d ? "border-amber-400 border-2" : "border-transparent"} ${p===maxPct ? "bg-emerald-500 text-white" : p===minPct ? "bg-red-500 text-white" : "bg-white/10"}`}><p className="font-bold leading-none">{d}</p><p className="text-[11px] font-bold mt-1">{p}%</p></button>;
+          return <button key={d} onClick={() => setDigit(d)} style={{ minWidth: 0 }} className={`rounded-lg py-2 px-0 text-center border overflow-hidden ${digit===d ? "border-amber-400 border-2" : "border-transparent"} ${p===maxPct ? "bg-emerald-500 text-white" : p===minPct ? "bg-red-500 text-white" : "bg-white/10"}`}><p className="font-bold leading-none text-sm">{d}</p><p className="text-[10px] font-bold mt-1">{p}%</p></button>;
         })}
       </div>
       <p className="text-xs text-slate-400 mt-2">Most: <b className="text-emerald-400">{digitPct.indexOf(maxPct)} • {maxPct}%</b> • Least: <b className="text-red-400">{digitPct.indexOf(minPct)} • {minPct}%</b></p>
@@ -238,42 +237,41 @@ export default function App() {
     </div>
   );
 
-  // STEPPER - NO INPUT, NO KEYBOARD
   const ManualStakeBox = (
-    <div className="bg-white/5 border border-white/10 rounded-3xl p-4 w-full box-border">
+    <div className="bg-white/5 border border-white/10 rounded-3xl p-3 w-full box-border" style={{ minWidth: 0 }}>
       <p className="text-sm font-bold">Stake — Tap + / - , no typing needed</p>
-      <div className="flex items-center gap-2 mt-3 w-full">
-        <button onClick={() => changeStake(-1)} className="w-14 h-14 rounded-2xl bg-white/10 text-3xl font-black shrink-0">−</button>
-        <div className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3 text-center"><p className="text-3xl font-bold text-white leading-none">${stake.toFixed(2)}</p><p className="text-[11px] text-slate-400 mt-1">Tap + / - to change</p></div>
-        <button onClick={() => changeStake(1)} className="w-14 h-14 rounded-2xl bg-amber-400 text-black text-3xl font-black shrink-0">+</button>
+      <div className="flex items-center gap-1.5 mt-3 w-full" style={{ minWidth: 0 }}>
+        <button onClick={() => changeStake(-1)} className="w-11 h-12 rounded-xl bg-white/10 text-2xl font-black shrink-0">−</button>
+        <div className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-xl px-1 py-2 text-center overflow-hidden"><p className="text-2xl font-bold text-white leading-none truncate">${stake.toFixed(2)}</p><p className="text-[10px] text-slate-400 mt-0.5">Tap + / -</p></div>
+        <button onClick={() => changeStake(1)} className="w-11 h-12 rounded-xl bg-amber-400 text-black text-2xl font-black shrink-0">+</button>
       </div>
-      <div className="flex gap-2 mt-2 w-full">
-        <button onClick={() => changeStake(-0.5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $0.50</button>
-        <button onClick={() => changeStake(0.5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $0.50</button>
-        <button onClick={() => changeStake(5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $5</button>
-        <button onClick={() => changeStake(-5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $5</button>
+      <div className="flex gap-1.5 mt-2 w-full">
+        <button onClick={() => changeStake(-0.5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $0.50</button>
+        <button onClick={() => changeStake(0.5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $0.50</button>
+        <button onClick={() => changeStake(5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $5</button>
+        <button onClick={() => changeStake(-5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $5</button>
       </div>
       <p className="text-[11px] text-slate-400 mt-2">Stake: <b className="text-white">${stake.toFixed(2)}</b> • Win = +${(stake*0.85).toFixed(2)} • Loss = -${stake.toFixed(2)}</p>
       <p className="text-xs text-slate-400 mt-2">Quick pick:</p>
-      <div className="flex flex-wrap gap-2 mt-1.5">{[0.35, 1, 2, 5, 10, 50].map((s) => <button key={s} onClick={() => pickStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${stake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5 mt-1.5">{[0.35, 1, 2, 5, 10, 50].map((s) => <button key={s} onClick={() => pickStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${stake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
     </div>
   );
   const SpeedStakeBoxInline = (
-    <div className="w-full box-border">
+    <div className="w-full box-border" style={{ minWidth: 0 }}>
       <p className="text-sm font-bold mb-2">Stake — Tap + / - , no typing needed</p>
-      <div className="flex items-center gap-2 w-full">
-        <button onClick={() => changeSpeedStake(-1)} className="w-14 h-14 rounded-2xl bg-white/10 text-3xl font-black shrink-0">−</button>
-        <div className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3 text-center"><p className="text-3xl font-bold text-white leading-none">${speedStake.toFixed(2)}</p><p className="text-[11px] text-slate-400 mt-1">Tap + / - to change</p></div>
-        <button onClick={() => changeSpeedStake(1)} className="w-14 h-14 rounded-2xl bg-violet-500 text-white text-3xl font-black shrink-0">+</button>
+      <div className="flex items-center gap-1.5 w-full" style={{ minWidth: 0 }}>
+        <button onClick={() => changeSpeedStake(-1)} className="w-11 h-12 rounded-xl bg-white/10 text-2xl font-black shrink-0">−</button>
+        <div className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-xl px-1 py-2 text-center overflow-hidden"><p className="text-2xl font-bold text-white leading-none truncate">${speedStake.toFixed(2)}</p><p className="text-[10px] text-slate-400 mt-0.5">Tap + / -</p></div>
+        <button onClick={() => changeSpeedStake(1)} className="w-11 h-12 rounded-xl bg-violet-500 text-white text-2xl font-black shrink-0">+</button>
       </div>
-      <div className="flex gap-2 mt-2 w-full">
-        <button onClick={() => changeSpeedStake(-0.5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $0.50</button>
-        <button onClick={() => changeSpeedStake(0.5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $0.50</button>
-        <button onClick={() => changeSpeedStake(5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $5</button>
-        <button onClick={() => changeSpeedStake(-5)} className="flex-1 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $5</button>
+      <div className="flex gap-1.5 mt-2 w-full">
+        <button onClick={() => changeSpeedStake(-0.5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $0.50</button>
+        <button onClick={() => changeSpeedStake(0.5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $0.50</button>
+        <button onClick={() => changeSpeedStake(5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">+ $5</button>
+        <button onClick={() => changeSpeedStake(-5)} className="flex-1 min-w-0 py-2.5 rounded-full bg-white/10 font-bold text-xs">- $5</button>
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">SpeedBot stake: <b className="text-white">${speedStake.toFixed(2)}</b> • Win = +${(speedStake*0.85).toFixed(2)}</p>
-      <div className="flex flex-wrap gap-2 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
     </div>
   );
 
@@ -374,19 +372,23 @@ export default function App() {
     <Page>
       <AccountBar />
       <h2 className="text-xl font-bold">Super SpeedBot</h2><p className="text-xs text-slate-400">DEMO only • Market {symbol}</p>
-      <div className="bg-violet-500/15 border border-violet-400/20 rounded-3xl p-4 mt-3 w-full box-border">
+      <div className="bg-violet-500/15 border border-violet-400/20 rounded-3xl p-3 mt-3 w-full box-border" style={{ minWidth: 0 }}>
         <p className="text-xs text-slate-300 font-bold">PROFIT</p>
         <p className={`text-4xl font-bold mt-1 ${speedProfit>=0 ? "text-emerald-400" : "text-red-400"}`}>{speedProfit>=0 ? "+" : ""}${speedProfit.toFixed(2)}</p>
         <p className="text-sm text-slate-300 mt-1">Trades {speedTrades} • Wins {speedWins}</p>
-        <Chart />
+        <div className="flex gap-2 mt-3 w-full">
+          <button onClick={() => { if (accountType==="REAL") return alert("SpeedBot DEMO only. Tap DEMO."); setSpeedRunning(!speedRunning); }} className={`flex-1 min-w-0 py-4 rounded-2xl font-bold ${speedRunning ? "bg-red-600" : "bg-violet-500"}`}>{speedRunning ? "■ STOP" : `▶ START • $${speedStake.toFixed(2)}`}</button>
+          <button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-4 py-4 rounded-2xl font-semibold bg-white/10 text-sm shrink-0">Reset</button>
+        </div>
+        <div className="mt-3">{SpeedStakeBoxInline}</div>
+        <div className="flex gap-2 mt-3 w-full">
+          <button onClick={() => setSpeedMode("SUPER")} className={`flex-1 min-w-0 py-3 rounded-2xl font-bold text-sm ${speedMode==="SUPER" ? "bg-violet-500 text-white" : "bg-white/10"}`}>SUPER • 5/sec</button>
+          <button onClick={() => setSpeedMode("TURBO")} className={`flex-1 min-w-0 py-3 rounded-2xl font-bold text-sm ${speedMode==="TURBO" ? "bg-fuchsia-500 text-white" : "bg-white/10"}`}>TURBO • 10/sec</button>
+        </div>
       </div>
-      <p className="text-sm font-bold mt-4 mb-2">Speed</p>
-      <div className="grid grid-cols-2 gap-2 w-full"><button onClick={() => setSpeedMode("SUPER")} className={`py-3.5 rounded-2xl font-bold text-sm min-w-0 ${speedMode==="SUPER" ? "bg-violet-500 text-white" : "bg-white/10"}`}>SUPER • 5/sec</button><button onClick={() => setSpeedMode("TURBO")} className={`py-3.5 rounded-2xl font-bold text-sm min-w-0 ${speedMode==="TURBO" ? "bg-fuchsia-500 text-white" : "bg-white/10"}`}>TURBO • 10/sec</button></div>
-      <p className="text-sm font-bold mt-4 mb-2">Avoid Green Digit</p>
-      <DigitGrid />
-      <div className="mt-4">{SpeedStakeBoxInline}</div>
-      <div className="flex gap-2 mt-4 w-full"><button onClick={() => { if (accountType==="REAL") return alert("SpeedBot DEMO only. Tap DEMO."); setSpeedRunning(!speedRunning); }} className={`flex-1 min-w-0 py-4 rounded-2xl font-bold ${speedRunning ? "bg-red-600" : "bg-violet-500"}`}>{speedRunning ? "■ STOP" : `▶ START • $${speedStake.toFixed(2)}`}</button><button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-5 py-4 rounded-2xl font-semibold bg-white/10 text-sm shrink-0">Reset</button></div>
-      <div className="space-y-2 mt-4">{speedLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-white/5 p-3 rounded-xl">{l}</p>)}</div>
+      <div className="space-y-2 mt-3">{speedLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-white/5 p-3 rounded-xl">{l}</p>)}</div>
+      <div className="mt-3"><DigitGrid /></div>
+      <Chart />
       <BottomNav />
     </Page>
   );
