@@ -159,10 +159,11 @@ export default function App() {
   const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
   const isRealConnected = accountType === "REAL" && derivBalance !== null;
 
-  // PROFESSIONAL COMPONENTS
+  // SCROLL FIX - Page scrolls with body, touch pan-y, extra bottom space
   const Page = ({ children }: any) => (
-    <div className="min-h-screen bg-[#070B14] text-white">
-      <div className="max-w-[720px] mx-auto px-4 pb-28 md:pb-10">{children}</div>
+    <div className="bg-[#070B14] text-white w-full" style={{ minHeight: "100vh", overflowY: "visible", touchAction: "pan-y" }}>
+      <div className="max-w-[720px] mx-auto px-4 pt-1 pb-[180px]">{children}</div>
+      <div className="text-center text-[11px] text-slate-600 pb-6">— End of page — Scroll up ↑ —</div>
     </div>
   );
   const Header = ({ title, sub }: any) => (
