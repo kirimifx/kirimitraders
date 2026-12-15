@@ -47,12 +47,6 @@ export default function App() {
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
-  const toggleAccount = () => {
-    const next = accountType === "DEMO" ? "REAL" : "DEMO";
-    setAccountType(next);
-    if (next === "REAL" && !isAuthorized) alert("REAL selected — Login with Deriv to trade real money. DEMO is practice.");
-  };
-
   const setCustomStake = (v: string) => { setStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setStake(n); };
   const setCustomSpeedStake = (v: string) => { setSpeedStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setSpeedStake(n); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -134,7 +128,7 @@ export default function App() {
       if (!barrier) delete req.parameters.barrier;
       wsDeriv.current.send(JSON.stringify(req)); setResult(`Placing REAL ${type} • $${stake} on ${symbol}...`); return;
     }
-    if (accountType === "REAL" && !isAuthorized) return alert("Login with Deriv first for REAL. Tap DEMO/REAL pill to go DEMO.");
+    if (accountType === "REAL" && !isAuthorized) return alert("Login with Deriv first for REAL. Tap DEMO pill to go DEMO.");
     const last = Math.floor(displayPrice) % 10; let win = false; let label = "";
     if (tradeType === "DIGITS") { win = type === "Matches" ? last === parseInt(digit) : last !== parseInt(digit); label = `${type} ${digit} • Digit ${last}`; }
     else if (tradeType === "RISEFALL") { win = type === "Rise" ? displayPrice > prevPrice : displayPrice < prevPrice; label = `${type} • $${prevPrice.toFixed(2)} → $${displayPrice.toFixed(2)}`; }
@@ -159,10 +153,32 @@ export default function App() {
     );
   };
 
-  // FIXED - full width, no cut, wraps inside TemplateLayout
   const Page = ({ children }: any) => (
     <div className="bg-[#070B14] text-white w-full max-w-full overflow-x-hidden box-border" style={{ minHeight: "100vh", touchAction: "pan-y" }}>
       <div className="w-full max-w-full mx-auto px-3 pb-[170px] box-border overflow-x-hidden">{children}</div>
+    </div>
+  );
+
+  // LOGIN / SIGNUP BAR - NEW - always visible on every page
+  const LoginBar = () => (
+    <div className="w-full box-border mt-3">
+      {isAuthorized || user ? (
+        <div className="flex flex-wrap gap-2 w-full">
+          <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-amber-400 text-black py-3 rounded-full font-bold text-sm">Login / Switch Account</button>
+          <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-white/10 py-3 rounded-full font-semibold text-sm">Sign Up New</button>
+          <button onClick={() => { logout(); setScreen("auth"); }} className="px-4 py-3 rounded-full font-semibold text-sm bg-white/5">Log Out</button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2 w-full">
+          <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-amber-400 text-black py-3 rounded-full font-bold text-sm">Log In</button>
+          <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-white py-3 rounded-full font-bold text-sm text-black">Sign Up</button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 w-full mt-2">
+        <button onClick={handleDerivLogin} className="flex-1 min-w-[140px] bg-[#FF444F] py-3 rounded-full font-bold text-sm">Login with Deriv → Real</button>
+        {!isAuthorized && <button onClick={() => setScreen("auth")} className="px-4 py-3 rounded-full font-semibold text-xs bg-white/10">Connect Token</button>}
+      </div>
+      {isAuthorized ? <p className="text-[11px] text-emerald-400 font-bold mt-1.5">● Logged in Deriv: {derivLogin}</p> : user ? <p className="text-[11px] text-slate-400 mt-1.5">Logged in Demo as: {user.email}</p> : <p className="text-[11px] text-slate-400 mt-1.5">Not logged in — tap Log In / Sign Up above, or Login with Deriv for Real.</p>}
     </div>
   );
 
@@ -170,8 +186,10 @@ export default function App() {
     <div className="py-3 w-full max-w-full box-border overflow-x-hidden">
       <div className="flex items-center gap-2 w-full">
         <div className="w-9 h-9 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center shrink-0">K</div>
-        <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight truncate">KIRIMI TRADERS</p><p className="text-[11px] text-slate-400 truncate">{derivLogin || "Demo • Real • Deriv"}</p></div>
+        <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight truncate">KIRIMI TRADERS</p><p className="text-[11px] text-slate-400 truncate">{derivLogin || user?.email || "Demo • Real • Deriv"}</p></div>
+        <button onClick={() => setScreen("auth")} className="shrink-0 bg-amber-400 text-black px-3 py-2 rounded-full text-xs font-bold">Log In</button>
       </div>
+      <LoginBar />
       <div className="flex gap-2 mt-3 bg-white/5 border border-white/10 rounded-full p-1.5 w-full box-border">
         <button onClick={() => setAccountType("DEMO")} className={`flex-1 min-w-0 py-2.5 rounded-full text-sm font-bold ${accountType==="DEMO" ? "bg-amber-400 text-black" : "text-slate-300"}`}>DEMO • Practice</button>
         <button onClick={() => { setAccountType("REAL"); if (!isAuthorized) alert("REAL needs Deriv login. Tap Login with Deriv below."); }} className={`flex-1 min-w-0 py-2.5 rounded-full text-sm font-bold ${accountType==="REAL" ? "bg-red-500 text-white" : "text-slate-300"}`}>REAL • Live</button>
@@ -190,8 +208,8 @@ export default function App() {
   const BottomNav = () => (
     <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0B101F] border-t border-white/10 w-full overflow-x-hidden">
       <div className="w-full max-w-full mx-auto flex justify-around py-2 px-1 box-border">
-        {[["dashboard","Home","🏠"],["manual","Manual","📈"],["bot","Bot","🤖"],["speedbot","Speed","⚡"]].map(([s,label,icon]:any) => (
-          <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold min-w-0 ${screen===s ? "text-amber-400 bg-amber-400/10" : "text-slate-400"}`}><span className="text-lg">{icon}</span>{label}</button>
+        {[["dashboard","Home","🏠"],["manual","Manual","📈"],["bot","Bot","🤖"],["speedbot","Speed","⚡"],["auth","Login","👤"]].map(([s,label,icon]:any) => (
+          <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold min-w-0 ${screen===s ? "text-amber-400 bg-amber-400/10" : "text-slate-400"}`}><span className="text-lg">{icon}</span>{label}</button>
         ))}
       </div>
     </div>
@@ -255,14 +273,7 @@ export default function App() {
         <div className="mt-3"><DigitGrid /></div>
       </div>
       <button onClick={() => setScreen("manual")} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold mt-4">Go to Manual Trading →</button>
-      <button onClick={() => setScreen("auth")} className="w-full bg-white/10 py-4 rounded-2xl font-semibold mt-2 text-sm">Login / Create Account</button>
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mt-3 w-full box-border">
-        <p className="text-sm font-bold">Login with Deriv — Real Money</p>
-        <button onClick={handleDerivLogin} className="w-full mt-3 bg-[#FF444F] py-3.5 rounded-xl font-bold text-sm">Login with Deriv →</button>
-        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Or paste API Token" className="bg-black/40 border border-white/10 rounded-xl p-3.5 mt-2 w-full text-sm outline-none" />
-        <button onClick={loginWithToken} className="w-full mt-2 bg-white/10 py-3 rounded-xl font-bold text-sm">Connect with Token</button>
-        {connectMsg && <p className="text-xs font-bold mt-2 text-amber-300">{connectMsg}</p>}
-      </div>
+      <button onClick={() => setScreen("auth")} className="w-full bg-white/10 py-4 rounded-2xl font-semibold mt-2 text-sm">Login / Sign Up</button>
       <BottomNav />
     </Page>
   );
@@ -270,18 +281,22 @@ export default function App() {
   if (screen === "auth") return (
     <Page>
       <AccountBar />
-      <h2 className="text-2xl font-bold mt-1">Login</h2><p className="text-slate-400 text-sm">Real = Deriv login. Demo = email.</p>
+      <h2 className="text-2xl font-bold mt-1">Login / Sign Up</h2><p className="text-slate-400 text-sm">Real = Deriv login. Demo = email + password.</p>
       <button onClick={handleDerivLogin} className="w-full bg-[#FF444F] py-4 rounded-2xl font-bold mt-4">Login with Deriv → Real</button>
+      {isAuthorized && <p className="text-xs text-emerald-400 font-bold mt-2 text-center">Logged in Deriv: {derivLogin}</p>}
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
+        <p className="text-sm font-bold">Or connect with API Token (Real)</p>
         <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={loginWithToken} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Connect with Token</button>
         {connectMsg && <p className="text-xs font-bold text-amber-300 text-center">{connectMsg}</p>}
       </div>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
+        <p className="text-sm font-bold">Demo Account — Email + Password</p>
         <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
-        <button onClick={login} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold">Log In Demo</button>
-        <button onClick={signup} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Create Demo Account</button>
+        <button onClick={login} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold">Log In</button>
+        <button onClick={signup} className="w-full bg-white py-4 rounded-2xl font-bold text-sm text-black">Sign Up — Create Demo Account</button>
+        <button onClick={() => setScreen("dashboard")} className="w-full bg-white/5 py-3 rounded-2xl font-semibold text-sm text-slate-300">← Back to Home</button>
       </div>
       <BottomNav />
     </Page>
@@ -297,15 +312,14 @@ export default function App() {
         <div className="grid grid-cols-3 gap-2 mt-3 w-full"><button onClick={() => setModal("deposit")} className="bg-amber-400 text-black py-3 rounded-full font-bold text-sm min-w-0">Deposit</button><button onClick={() => setModal("withdraw")} className="bg-white/10 py-3 rounded-full font-semibold text-sm min-w-0">Withdraw</button><button onClick={() => setModal("deposit")} className="bg-white/10 py-3 rounded-full font-semibold text-sm min-w-0">Transfer</button></div>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-3 w-full">
-        <button onClick={() => setScreen("manual")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left min-w-0"><span className="text-2xl">📈</span><p className="font-bold mt-1">Manual</p><p className="text-xs text-slate-400">Chart + Digits %</p></button>
+        <button onClick={() => setScreen("manual")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left min-w-0"><span className="text-2xl">📈</span><p className="font-bold mt-1">Manual</p><p className="text-xs text-slate-400">Chart + Digits % + Type Stake</p></button>
         <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left min-w-0"><span className="text-2xl">🤖</span><p className="font-bold mt-1">Bot</p><p className="text-xs text-slate-400">Auto • 1 / 3s</p></button>
       </div>
       <button onClick={() => setScreen("speedbot")} className="w-full bg-violet-500 rounded-3xl p-4 text-left mt-2 flex justify-between items-center box-border"><div><p className="font-bold">⚡ Super SpeedBot</p><p className="text-xs opacity-80">Profit ${speedProfit.toFixed(2)} • {speedRunning ? "Running" : "Stopped"}</p></div><span>→</span></button>
       <div className="mt-3"><DigitGrid /></div>
       <Chart />
-      {isAuthorized ? <button onClick={handleLogout} className="w-full bg-white/10 py-3 rounded-2xl font-semibold text-sm mt-3">Disconnect Deriv ({derivLogin})</button> : <button onClick={handleDerivLogin} className="w-full bg-[#FF444F] py-3.5 rounded-2xl font-bold text-sm mt-3">Login with Deriv → Real</button>}
       {tradeHistory.length > 0 && <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border"><p className="font-bold text-sm">Trade History</p>{tradeHistory.slice(0,5).map((t: any, i: number) => <p key={i} className="text-xs text-slate-300 mt-1">#{t.id} • {t.shortcode} • ${t.price}</p>)}</div>}
-      <button onClick={logout} className="w-full bg-white/5 py-3 rounded-2xl text-sm font-semibold mt-3 text-slate-300">Log Out</button>
+      <button onClick={() => { logout(); setScreen("auth"); }} className="w-full bg-white/5 py-3 rounded-2xl text-sm font-semibold mt-3 text-slate-300">Log Out → Go to Login / Sign Up</button>
       {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10 box-border"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
       <BottomNav />
     </Page>
@@ -315,7 +329,7 @@ export default function App() {
     <Page>
       <AccountBar />
       <h2 className="text-xl font-bold">Manual Trading</h2>
-      <p className="text-xs text-slate-400">Market: <b className="text-white">{symbol}</b> • Tap market above to change • Duration {duration} ticks</p>
+      <p className="text-xs text-slate-400">Market: <b className="text-white">{symbol}</b> • Duration {duration} ticks</p>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border">
         <div className="flex justify-between"><p className="text-xs text-slate-400 font-bold">{symbol} • LIVE</p><p className="text-xs text-emerald-400 font-bold">Last digit {Math.floor(displayPrice) % 10}</p></div>
         <p className="text-4xl font-bold mt-1">${displayPrice.toFixed(2)}</p>
