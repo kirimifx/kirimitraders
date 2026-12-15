@@ -33,6 +33,7 @@ export default function App() {
   const [speedMode, setSpeedMode] = useState("SUPER");
   const [tradeType, setTradeType] = useState("DIGITS");
   const [prevPrice, setPrevPrice] = useState(2132.36);
+  const [digitCounts, setDigitCounts] = useState<number[]>([10,10,10,10,10,10,10,10,10,10]);
   const wsRef = useRef<any>(null);
 
   const toggleAccount = () => {
@@ -49,6 +50,29 @@ export default function App() {
     const id = setInterval(() => setPrice((p) => { setPrevPrice(p); return +(p + (Math.random() - 0.48) * 1.2).toFixed(2); }), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // DIGIT % TRACKER - count last digit every price tick
+  useEffect(() => {
+    const last = Math.floor(price) % 10;
+    setDigitCounts((c) => {
+      const n = [...c];
+      n[last] += 1;
+      return n;
+    });
+  }, [price]);
+
+  const totalDigits = digitCounts.reduce((a, b) => a + b, 0);
+  const digitPct = digitCounts.map((c) => Math.round((c / totalDigits) * 100));
+  const maxPct = Math.max(...digitPct);
+  const minPct = Math.min(...digitPct);
+  const getDigitColor = (d: number) => {
+    const p = digitPct[d];
+    if (p === maxPct) return "bg-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.6)]";
+    if (p === minPct) return "bg-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.6)]";
+    if (p >= 12) return "bg-emerald-500/30 text-emerald-300 border border-emerald-500/40";
+    if (p <= 8) return "bg-red-500/20 text-red-300 border border-red-500/40";
+    return "bg-white/10 text-white";
+  };
 
   const authorizeToken = (token: string) => {
     setConnectMsg("Connecting...");
@@ -153,6 +177,26 @@ export default function App() {
   const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
   const isRealConnected = accountType === "REAL" && derivBalance !== null;
 
+  // DIGIT % GRID - reuse in Manual + SpeedBot
+  const DigitGrid = ({ compact }: any) => (
+    <div>
+      <div className="flex justify-between items-center"><p className="font-bold text-sm">DIGITS % <span className="text-[10px] font-bold text-gray-400">• Last {totalDigits} ticks</span></p><span className="text-[10px] font-bold"><span className="text-emerald-400">● Most</span> <span className="text-red-400">● Least</span></span></div>
+      <div className="grid grid-cols-5 gap-2 mt-2">
+        {["0","1","2","3","4","5","6","7","8","9"].map((d) => {
+          const di = parseInt(d);
+          return (
+            <button key={d} onClick={() => setDigit(d)} className={`rounded-xl p-2 text-center ${digit === d ? "ring-2 ring-amber-400 " : ""} ${getDigitColor(di)}`}>
+              <p className="font-black text-lg leading-none">{d}</p>
+              <p className="text-[11px] font-black mt-1">{digitPct[di]}%</p>
+              <div className="h-1.5 bg-black/30 rounded-full mt-1.5 overflow-hidden"><div className="h-full bg-white/80 rounded-full" style={{ width: `${Math.min(100, digitPct[di] * 6)}%` }} /></div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-gray-400 mt-2">🟢 Most appearing: <b className="text-emerald-400">Digit {digitPct.indexOf(maxPct)} — {maxPct}%</b> • 🔴 Least: <b className="text-red-400">Digit {digitPct.indexOf(minPct)} — {minPct}%</b></p>
+    </div>
+  );
+
   const AccountToggle = () => (
     <button onClick={toggleAccount} className={`shrink-0 px-2.5 py-2 rounded-full font-black text-[11px] shadow-lg whitespace-nowrap ${accountType === "DEMO" ? "bg-amber-400 text-black" : "bg-red-500 text-white"}`}>
       {accountType} ⇄
@@ -202,11 +246,12 @@ export default function App() {
     <div className="min-h-screen bg-[#060913] text-white w-full max-w-full overflow-x-hidden">
       <div className="max-w-[1200px] mx-auto px-4 md:px-8 py-5 flex justify-between items-center gap-2 w-full"><div className="flex items-center gap-2 min-w-0"><div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-lg">K</div><span className="font-black tracking-tight text-base truncate">KIRIMI<span className="text-amber-400">TRADERS</span></span></div><div className="flex gap-2 shrink-0"><button onClick={() => setScreen("manual")} className="hidden md:block px-4 py-2 rounded-full font-bold text-sm bg-white/10">Demo</button><button onClick={() => setScreen("auth")} className="px-3 py-2.5 rounded-full font-black text-sm bg-amber-400 text-black whitespace-nowrap">Log in →</button></div></div>
       <div className="max-w-[1200px] mx-auto px-4 md:px-8 grid md:grid-cols-2 gap-6 items-center py-8 md:py-16 pb-20 w-full">
-        <div className="min-w-0"><span className="text-[11px] tracking-[0.25em] text-amber-400 font-bold">PREMIUM TRADING • DERIV • WEB APP</span><h1 className="text-[38px] md:text-[64px] leading-[0.95] font-black mt-4">Trade Smart.<br /><span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Trade With Kirimi.</span></h1><p className="text-gray-400 mt-4 text-[15px] md:text-lg leading-relaxed">Rise/Fall • Over/Under • Even/Odd • Digits • Super SpeedBot. Real + Demo.</p><div className="flex gap-2 mt-6"><button onClick={() => setScreen("auth")} className="bg-amber-400 text-black px-5 py-3.5 rounded-full font-black text-sm whitespace-nowrap">Start Trading →</button><button onClick={() => setScreen("manual")} className="bg-white/10 px-5 py-3.5 rounded-full font-bold text-sm whitespace-nowrap">Try Demo</button></div></div>
+        <div className="min-w-0"><span className="text-[11px] tracking-[0.25em] text-amber-400 font-bold">PREMIUM TRADING • DERIV • WEB APP</span><h1 className="text-[38px] md:text-[64px] leading-[0.95] font-black mt-4">Trade Smart.<br /><span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Trade With Kirimi.</span></h1><p className="text-gray-400 mt-4 text-[15px] md:text-lg leading-relaxed">Rise/Fall • Over/Under • Even/Odd • Digits % • Super SpeedBot. Real + Demo.</p><div className="flex gap-2 mt-6"><button onClick={() => setScreen("auth")} className="bg-amber-400 text-black px-5 py-3.5 rounded-full font-black text-sm whitespace-nowrap">Start Trading →</button><button onClick={() => setScreen("manual")} className="bg-white/10 px-5 py-3.5 rounded-full font-bold text-sm whitespace-nowrap">Try Demo</button></div></div>
         <div className="bg-white/[0.05] border border-white/10 rounded-[28px] p-4 md:p-6 shadow-2xl w-full min-w-0">
           <div className="flex justify-between gap-2"><span className="text-xs text-gray-400 font-bold tracking-widest">XAU / USD • LIVE</span><span className="text-xs text-emerald-400 font-bold">▲ +0.42%</span></div>
           <p className="text-4xl md:text-5xl font-black mt-3 tracking-tight">${price.toFixed(2)}</p>
-          <p className="text-xs font-bold text-gray-300 mt-5">Connect Deriv with API Token</p>
+          <div className="mt-4 bg-black/20 rounded-2xl p-3"><DigitGrid compact /></div>
+          <p className="text-xs font-bold text-gray-300 mt-4">Connect Deriv with API Token</p>
           <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-black/40 border border-white/10 rounded-xl p-3.5 mt-2 w-full text-sm outline-none focus:border-amber-400" />
           <button onClick={loginWithToken} className="w-full mt-3 bg-[#FF444F] py-3.5 rounded-xl font-bold text-sm">🔗 Connect with Deriv Token</button>
           {connectMsg && <p className="text-xs font-bold mt-2 text-amber-300">{connectMsg}</p>}
@@ -248,10 +293,10 @@ export default function App() {
               <p className="text-sm mt-1 text-emerald-400 font-bold">▲ +${profit.toFixed(2)} today • SpeedBot +${speedProfit.toFixed(2)}</p>
               <div className="flex gap-2 mt-5"><button onClick={() => setModal("deposit")} className="flex-1 bg-amber-400 text-black py-3 rounded-full font-black text-sm">Deposit</button><button onClick={() => setModal("withdraw")} className="flex-1 bg-white/10 py-3 rounded-full font-bold text-sm">Withdraw</button><button onClick={() => setModal("deposit")} className="flex-1 bg-white/10 py-3 rounded-full font-bold text-sm">Transfer</button></div>
             </div>
-            <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 w-full min-w-0"><p className="text-xs font-bold tracking-widest text-gray-400">XAU / USD • LIVE</p><p className="text-3xl md:text-4xl font-black mt-2">${price.toFixed(2)}</p><p className="text-xs text-emerald-400 font-bold mt-1">Last digit {Math.floor(price) % 10} • {tradeType}</p><div className="grid grid-cols-3 gap-2 mt-4 text-center"><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">TRADES</p><p className="font-black">{speedTrades}</p></div><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">WINS</p><p className="font-black text-emerald-400">{speedWins}</p></div><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">BOT</p><p className="font-black">${botProfit.toFixed(0)}</p></div></div></div>
+            <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 w-full min-w-0"><p className="text-xs font-bold tracking-widest text-gray-400">XAU / USD • LIVE</p><p className="text-3xl md:text-4xl font-black mt-2">${price.toFixed(2)}</p><p className="text-xs text-emerald-400 font-bold mt-1">Most: Digit {digitPct.indexOf(maxPct)} {maxPct}% • Least: Digit {digitPct.indexOf(minPct)} {minPct}%</p><div className="grid grid-cols-3 gap-2 mt-4 text-center"><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">TRADES</p><p className="font-black">{speedTrades}</p></div><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">WINS</p><p className="font-black text-emerald-400">{speedWins}</p></div><div className="bg-black/30 rounded-xl p-2"><p className="text-[10px] text-gray-400">BOT</p><p className="font-black">${botProfit.toFixed(0)}</p></div></div></div>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mt-3 md:mt-4">
-            <button onClick={() => setScreen("manual")} className="bg-white/[0.05] border border-white/10 rounded-[24px] p-4 md:p-5 text-left w-full"><span className="text-3xl">📈</span><p className="font-black mt-3 text-lg">Manual Trading</p><p className="text-sm text-gray-400">Rise/Fall • Over/Under • Even/Odd • Digits</p><p className="text-emerald-400 text-sm font-bold mt-2">Open →</p></button>
+            <button onClick={() => setScreen("manual")} className="bg-white/[0.05] border border-white/10 rounded-[24px] p-4 md:p-5 text-left w-full"><span className="text-3xl">📈</span><p className="font-black mt-3 text-lg">Manual Trading</p><p className="text-sm text-gray-400">Rise/Fall • Over/Under • Even/Odd • Digits %</p><p className="text-emerald-400 text-sm font-bold mt-2">Open →</p></button>
             <button onClick={() => setScreen("bot")} className="bg-white/[0.05] border border-white/10 rounded-[24px] p-4 md:p-5 text-left w-full"><span className="text-3xl">🤖</span><p className="font-black mt-3 text-lg">Bot Trading</p><p className="text-sm text-gray-400">Auto bot, 1 trade / 3 sec</p><p className="text-red-400 text-sm font-bold mt-2">Open →</p></button>
             <button onClick={() => setScreen("speedbot")} className="bg-gradient-to-br from-violet-600 to-fuchsia-600 rounded-[24px] p-4 md:p-5 text-left shadow-xl w-full"><span className="text-3xl">⚡⚡</span><p className="font-black mt-3 text-lg">Super SpeedBot</p><p className="text-sm opacity-80">5-10 trades / sec • {speedRunning ? "RUNNING" : "Stopped"}</p><p className="text-sm font-bold mt-2">Open → Profit ${speedProfit.toFixed(2)}</p></button>
           </div>
@@ -277,7 +322,7 @@ export default function App() {
           <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 mt-3 md:mt-4 w-full"><p className="text-xs font-bold text-gray-400 tracking-widest">XAU / USD</p><p className="text-3xl md:text-4xl font-black mt-1">${price.toFixed(2)}</p><p className="text-xs text-gray-400 mt-1">DIFFERS {digit} = WIN if digit ≠ {digit}</p></div></div>
           <div className="bg-white/[0.03] border border-white/10 rounded-[24px] p-4 md:p-5 w-full min-w-0">
             <p className="font-bold text-sm">⚡ SPEED:</p><div className="flex gap-2 mt-2"><button onClick={() => setSpeedMode("SUPER")} className={`flex-1 py-3 rounded-full font-black text-sm ${speedMode === "SUPER" ? "bg-violet-500 text-white" : "bg-white/10"}`}>⚡ SUPER • 5/sec</button><button onClick={() => setSpeedMode("TURBO")} className={`flex-1 py-3 rounded-full font-black text-sm ${speedMode === "TURBO" ? "bg-fuchsia-500 text-white" : "bg-white/10"}`}>⚡⚡ TURBO • 10/sec</button></div>
-            <p className="font-bold mt-4 text-sm">DIFFERS DIGIT:</p><div className="flex flex-wrap gap-2 mt-2">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-10 h-10 rounded-full font-bold ${digit === d ? "bg-violet-500 text-white" : "bg-white/10"}`}>{d}</button>)}</div>
+            <div className="mt-4"><DigitGrid compact /></div>
             <p className="font-bold mt-4 text-sm">STAKE / TRADE:</p><div className="flex gap-2 mt-2">{[0.35, 0.5, 1, 2].map((s) => <button key={s} onClick={() => setSpeedStake(s)} className={`px-4 py-2.5 rounded-full font-bold text-sm ${speedStake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
             {accountType === "REAL" && !isRealConnected && <p className="text-xs font-bold text-red-400 mt-3 bg-red-500/10 p-3 rounded-xl">REAL is $0.00 — Connect Deriv or tap REAL to go back to DEMO.</p>}
             <div className="flex gap-2 mt-4"><button onClick={() => { if (accountType === "REAL" && derivBalance === null) return alert("Connect Deriv Real first or tap REAL to go DEMO"); setSpeedRunning(!speedRunning); }} className={`flex-1 py-4 rounded-2xl font-black text-sm ${speedRunning ? "bg-red-600" : "bg-gradient-to-r from-violet-500 to-fuchsia-500"}`}>{speedRunning ? "■ STOP" : "▶ START SUPER SPEED"}</button><button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-4 py-4 rounded-2xl font-bold bg-white/10 text-sm shrink-0">Reset</button></div>
@@ -310,12 +355,10 @@ export default function App() {
                   <button key={t} onClick={() => setTradeType(t)} className={`py-3 px-2 rounded-xl font-bold text-sm ${tradeType===t ? "bg-amber-400 text-black" : "bg-white/10"}`}>{label}</button>
                 ))}
               </div>
-              {(tradeType === "DIGITS" || tradeType === "OVERUNDER") && <>
-                <p className="font-bold mt-4 text-sm">{tradeType === "DIGITS" ? "CHOOSE DIGIT" : "BARRIER — OVER / UNDER THIS DIGIT"}</p>
-                <div className="flex flex-wrap gap-2 mt-2">{["0","1","2","3","4","5","6","7","8","9"].map((d) => <button key={d} onClick={() => setDigit(d)} className={`w-11 h-11 rounded-full font-bold ${digit === d ? "bg-amber-400 text-black" : "bg-white/10"}`}>{d}</button>)}</div>
-              </>}
+              {(tradeType === "DIGITS" || tradeType === "OVERUNDER") && <div className="mt-4"><DigitGrid compact /></div>}
               {tradeType === "RISEFALL" && <p className="text-xs text-gray-400 mt-4 bg-white/[0.05] p-3 rounded-xl">Rise = Price goes UP from ${prevPrice.toFixed(2)} • Fall = Price goes DOWN.</p>}
               {tradeType === "EVENODD" && <p className="text-xs text-gray-400 mt-4 bg-white/[0.05] p-3 rounded-xl">Even = 0,2,4,6,8 • Odd = 1,3,5,7,9 • Current: <b className="text-white">{Math.floor(price) % 10}</b></p>}
+              {tradeType !== "DIGITS" && tradeType !== "OVERUNDER" && <div className="mt-4"><DigitGrid compact /></div>}
               <p className="font-bold mt-5 text-sm tracking-wide">STAKE</p>
               <div className="flex gap-2 mt-2">{[0.35, 1, 5].map((s) => <button key={s} onClick={() => setStake(s)} className={`px-5 py-2.5 rounded-full font-bold text-sm ${stake === s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
               <div className="flex gap-2 mt-6">
@@ -338,6 +381,7 @@ export default function App() {
         <div className="p-3 md:p-8 max-w-[800px] mx-auto w-full">
           <div className="rounded-[24px] bg-white/[0.05] border border-white/10 p-4 md:p-5 w-full"><p className="text-3xl md:text-4xl font-black">${price.toFixed(2)}</p><p className="text-sm text-gray-400 mt-1">Balance ${showBalance.toFixed(2)} | Bot Profit ${botProfit.toFixed(2)}</p></div>
           <div className="flex border border-white/10 rounded-2xl overflow-hidden mt-4 bg-white/[0.05] w-full"><button onClick={() => setRunning(!running)} className={`px-5 py-4 font-black text-white shrink-0 text-sm ${running ? "bg-red-600" : "bg-red-400"}`}>{running ? "■ Stop" : "▶ Run"}</button><div className="flex-1 flex items-center justify-center font-bold text-sm px-2">{running ? `Bot Running ${accountType}...` : "Bot Stopped"}</div></div>
+          <div className="mt-4"><DigitGrid compact /></div>
         </div>
       </div><MobileNav />
     </div>
