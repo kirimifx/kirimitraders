@@ -34,4 +34,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="h-full lg:h-auto" suppressHydrationWarning>
       <body
         className={`${fontClass} bg-background flex min-h-dvh flex-col overflow-y-auto max-lg:min-h-dvh lg:block lg:h-auto lg:min-h-screen lg:overflow-x-hidden lg:overflow-y-auto`}
-        style
+        style={{ touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
+      >
+        <TemplateLayout>
+          <LogoSrcProvider logoSrc={logoSrc}>{children}</LogoSrcProvider>
+        </TemplateLayout>
+      </body>
+    </html>
+  );
+}
