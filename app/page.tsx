@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-const DERIV_APP_ID = "1089";
+const DERIV_APP_ID = "35eLUjSU3AvowooChKmRv";
 
 export default function App() {
   const [screen, setScreen] = useState("hub");
