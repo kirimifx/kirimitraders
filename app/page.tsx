@@ -42,6 +42,18 @@ export default function App() {
   const [activeAccount, setActiveAccount] = useState<any>(null);
   const [tradeHistory, setTradeHistory] = useState<any[]>([]);
   const [tickCount, setTickCount] = useState(0);
+  const [botXml, setBotXml] = useState("");
+  const [botName, setBotName] = useState("No bot loaded");
+  const [botMarket, setBotMarket] = useState("R_100");
+  const [botTradeType, setBotTradeType] = useState("Matches/Differs");
+  const [botContract, setBotContract] = useState("Differs");
+  const [botStake, setBotStake] = useState(1);
+  const [botDuration, setBotDuration] = useState(1);
+  const [botPrediction, setBotPrediction] = useState("1");
+  const [botRunning, setBotRunning] = useState(false);
+  const [botLog, setBotLog] = useState<string[]>([]);
+  const [botProfit2, setBotProfit2] = useState(0);
+  const [botTrades, setBotTrades] = useState(0);
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null ? realPrice : price;
@@ -90,6 +102,48 @@ export default function App() {
     connect();
     return () => { closed = true; if (rt) clearTimeout(rt); try { wsDeriv.current?.close(); } catch {} };
   }, [symbol]);
+
+  const loadXmlFile = (e: any) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const txt = String(r.result || "");
+      setBotXml(txt); setBotName(f.name);
+      const stakeM = txt.match(/stake[^0-9]*([0-9.]+)/i) || txt.match(/amount[^0-9]*([0-9.]+)/i);
+      const durM = txt.match(/duration[^0-9]*([0-9]+)/i);
+      const predM = txt.match(/prediction[^0-9]*([0-9]+)/i);
+      const symM = txt.match(/R_\d+|1HZ\d+V/i);
+      if (stakeM) setBotStake(parseFloat(stakeM[1]));
+      if (durM) setBotDuration(parseInt(durM[1]));
+      if (predM) setBotPrediction(predM[1]);
+      if (symM) setBotMarket(symM[0].toUpperCase());
+      if (/DIGITDIFFER|Differs/i.test(txt)) setBotContract("Differs");
+      if (/DIGITMATCH|Matches/i.test(txt)) setBotContract("Matches");
+      if (/DIGITOVER|Over/i.test(txt)) setBotContract("Over");
+      if (/DIGITUNDER|Under/i.test(txt)) setBotContract("Under");
+      alert(`Loaded ${f.name} • Stake $${stakeM ? stakeM[1] : botStake} • Market ${symM ? symM[0] : botMarket}`);
+    };
+    r.readAsText(f);
+  };
+
+  useEffect(() => {
+    if (!botRunning) return;
+    const id = setInterval(() => {
+      const last = Math.floor(displayPrice) % 10;
+      let win = false;
+      if (botContract === "Differs") win = last !== parseInt(botPrediction);
+      if (botContract === "Matches") win = last === parseInt(botPrediction);
+      if (botContract === "Over") win = last > parseInt(botPrediction);
+      if (botContract === "Under") win = last < parseInt(botPrediction);
+      if (botContract === "Even") win = last % 2 === 0;
+      if (botContract === "Odd") win = last % 2 !== 0;
+      const amt = win ? +(botStake * 0.85).toFixed(2) : -botStake;
+      setBotProfit2((p) => +(p + amt).toFixed(2)); setBotTrades((t) => t + 1);
+      if (accountType === "DEMO") setBalance((b) => +(b + amt).toFixed(2));
+      setBotLog((l) => [`${win ? "WIN" : "LOSS"} ${botContract} ${botPrediction} • Digit ${last} • ${amt >= 0 ? "+" : ""}$${amt.toFixed(2)} • ${botMarket} $${displayPrice.toFixed(2)}`, ...l].slice(0, 8));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [botRunning, botStake, botPrediction, botContract, botMarket, displayPrice, accountType]);
 
   const loginWithToken = () => { const t = tokenInput.trim(); if (!t) return alert("Paste Deriv API Token"); localStorage.setItem("kirimi_deriv_token", t); setDerivToken(t); if (wsDeriv.current?.readyState === 1) wsDeriv.current.send(JSON.stringify({ authorize: t })); setScreen("hub"); };
   const handleDerivLogin = () => { window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${DERIV_APP_ID}&l=EN&brand=deriv`; };
@@ -216,7 +270,7 @@ export default function App() {
       <h2 className="text-lg font-bold mt-4 mb-2">All Tools</h2>
       <div className="grid grid-cols-2 gap-2 w-full">
         <ToolCard icon="🤖" title="Free Bots" desc="Ready-made bots. Pick, review stake & run." onClick={() => setScreen("bot")} color="bg-violet-500/20" />
-        <ToolCard icon="🧩" title="Bot Builder" desc="Build your own strategy, no code." onClick={() => setScreen("bot")} color="bg-blue-500/20" />
+        <ToolCard icon="🧩" title="Bot Builder" desc="Build your own strategy, load XML bot." onClick={() => setScreen("builder")} color="bg-blue-500/20" />
         <ToolCard icon="📊" title="Strategy Pro" desc="Test digit & rise/fall strategies." onClick={() => setScreen("manual")} color="bg-emerald-500/20" />
         <ToolCard icon="⚡" title="Speedbot" desc="Fast auto trading, 5-10/sec." onClick={() => setScreen("speedbot")} color="bg-fuchsia-500/20" />
         <ToolCard icon="🧠" title="AI Software" desc="Auto digit patterns Over/Under, Even/Odd." onClick={() => setScreen("speedbot")} color="bg-amber-500/20" />
@@ -231,6 +285,51 @@ export default function App() {
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border">
         <p className="font-bold">About Kirimi Traders</p>
         <p className="text-xs text-slate-400 mt-1 leading-relaxed">Kirimi Traders is a free workspace for Deriv traders. Sign in with your Deriv account — there is no separate Kirimi account to create — and every tool works on demo and real. Trading carries risk. You may lose some or all of your money. Kirimi Traders is a third-party app; accounts are provided by Deriv.</p>
+      </div>
+      <BottomNav />
+    </Page>
+  );
+
+  if (screen === "builder") return (
+    <Page>
+      <TopBar />
+      <div className="flex items-center gap-2 mt-2 w-full overflow-x-auto">
+        <button onClick={() => setScreen("hub")} className="px-4 py-2.5 rounded-t-2xl font-bold text-sm bg-white/5 whitespace-nowrap">Dashboard</button>
+        <button className="px-4 py-2.5 rounded-t-2xl font-bold text-sm bg-white text-black whitespace-nowrap">🧩 Bot Builder</button>
+        <button onClick={() => setScreen("manual")} className="px-4 py-2.5 rounded-t-2xl font-bold text-sm bg-white/5 whitespace-nowrap">📈 Chart</button>
+      </div>
+      <div className="bg-white rounded-3xl p-3 mt-1 w-full box-border text-black" style={{ minWidth: 0 }}>
+        <div className="flex gap-2 w-full">
+          <label className="flex-1 bg-red-600 text-white py-3 rounded-xl font-bold text-center text-sm cursor-pointer">📁 Load XML Bot<input type="file" accept=".xml,.txt" onChange={loadXmlFile} className="hidden" /></label>
+          <button onClick={() => { if (!botXml) return alert("Load an XML bot first"); const b = new Blob([botXml], { type: "text/xml" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = botName; a.click(); }} className="flex-1 bg-black/5 py-3 rounded-xl font-bold text-sm">💾 Save XML</button>
+        </div>
+        <p className="text-xs font-bold mt-2">Loaded: {botName} • {botXml ? `${botXml.length} chars` : "No bot yet - tap Load XML"}</p>
+        <button className="w-full bg-red-600 text-white py-3 rounded-xl font-bold mt-3">Quick strategy</button>
+        <div className="bg-[#0F4C6B] text-white rounded-2xl p-3 mt-3">
+          <p className="font-bold">📋 1. Trade parameters</p>
+          <div className="flex flex-wrap gap-2 mt-2 text-black text-sm">
+            <span className="bg-white/90 rounded-full px-2 py-1">Market: <select value={botMarket} onChange={(e) => setBotMarket(e.target.value)} className="bg-transparent font-bold outline-none"><option>R_10</option><option>R_25</option><option>R_50</option><option>R_75</option><option>R_100</option><option>1HZ100V</option></select></span>
+            <span className="bg-white/90 rounded-full px-2 py-1">Trade Type: <select value={botTradeType} onChange={(e) => setBotTradeType(e.target.value)} className="bg-transparent font-bold outline-none"><option>Matches/Differs</option><option>Over/Under</option><option>Even/Odd</option></select></span>
+            <span className="bg-white/90 rounded-full px-2 py-1">Contract: <select value={botContract} onChange={(e) => setBotContract(e.target.value)} className="bg-transparent font-bold outline-none"><option>Differs</option><option>Matches</option><option>Over</option><option>Under</option><option>Even</option><option>Odd</option></select></span>
+          </div>
+          <p className="font-bold mt-3">Trade options:</p>
+          <div className="flex flex-wrap gap-2 mt-2 text-black text-sm">
+            <span className="bg-white/90 rounded-full px-2 py-1">Duration: Ticks <input value={botDuration} onChange={(e) => setBotDuration(parseInt(e.target.value) || 1)} type="number" className="w-12 bg-transparent font-bold outline-none text-center" /></span>
+            <span className="bg-white/90 rounded-full px-2 py-1">Stake: USD <input value={botStake} onChange={(e) => setBotStake(parseFloat(e.target.value) || 0.35)} type="number" step="0.01" className="w-16 bg-transparent font-bold outline-none text-center" /></span>
+            <span className="bg-white/90 rounded-full px-2 py-1">Prediction: <input value={botPrediction} onChange={(e) => setBotPrediction(e.target.value)} type="number" className="w-10 bg-transparent font-bold outline-none text-center" /></span>
+          </div>
+        </div>
+        <div className="bg-[#0F4C6B] text-white rounded-2xl p-3 mt-3">
+          <p className="font-bold">🧺 2. Purchase conditions</p>
+          <p className="text-sm mt-2">Purchase <b>{botContract} {botPrediction}</b> when last digit is live. Bot uses <b>{isLive ? "LIVE" : "DEMO"}</b> price ${displayPrice.toFixed(2)} • Market {botMarket}</p>
+          <p className="text-xs mt-1 opacity-80">Profit ${botProfit2.toFixed(2)} • Trades {botTrades} • {botRunning ? "RUNNING" : "STOPPED"}</p>
+        </div>
+        <div className="space-y-1 mt-3">{botLog.map((l, i) => <p key={i} className="text-xs font-semibold bg-black/5 p-2 rounded-lg">{l}</p>)}</div>
+        <div className="flex gap-2 mt-3 w-full">
+          <button onClick={() => { if (accountType === "REAL" && !isAuthorized) return alert("Login with Deriv for REAL."); setBotRunning(!botRunning); }} className={`flex-1 py-4 rounded-2xl font-bold text-white ${botRunning ? "bg-red-600" : "bg-emerald-600"}`}>{botRunning ? "■ STOP BOT" : `▶ Run • $${botStake} ${botContract} ${botPrediction}`}</button>
+          <button onClick={() => { setBotRunning(false); setBotProfit2(0); setBotTrades(0); setBotLog([]); }} className="px-4 py-4 rounded-2xl font-bold bg-black/5 text-sm">Reset</button>
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2 text-center">Tip: Export your bot from Deriv Bot Builder as .xml, then Load XML here. It will auto-fill Stake / Duration / Prediction / Market.</p>
       </div>
       <BottomNav />
     </Page>
