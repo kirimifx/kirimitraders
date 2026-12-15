@@ -44,10 +44,10 @@ export default function App() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [activeAccount, setActiveAccount] = useState<any>(null);
   const [tradeHistory, setTradeHistory] = useState<any[]>([]);
+  const [typing, setTyping] = useState(false);
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
-  // FIXED: typing now just saves text, doesn't fight with parse
   const setCustomStake = (v: string) => { setStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setStake(n); };
   const setCustomSpeedStake = (v: string) => { setSpeedStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setSpeedStake(n); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -69,16 +69,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isAuthorized) return;
+    if (isAuthorized || typing) return;
     const id = setInterval(() => setPrice((p) => { setPrevPrice(p); const np = +(p + (Math.random() - 0.48) * 1.2).toFixed(2); setPriceHist((h) => [...h.slice(-29), np]); return np; }), 1000);
     return () => clearInterval(id);
-  }, [isAuthorized]);
+  }, [isAuthorized, typing]);
 
   useEffect(() => {
+    if (typing) return;
     const last = Math.floor(displayPrice) % 10;
     setDigitCounts((c) => { const n = [...c]; n[last] += 1; return n; });
     if (isAuthorized) setPriceHist((h) => [...h.slice(-29), displayPrice]);
-  }, [displayPrice]);
+  }, [displayPrice, typing]);
 
   const totalDigits = digitCounts.reduce((a,b) => a+b, 0);
   const digitPct = digitCounts.map((c) => Math.round((c/totalDigits)*100));
@@ -94,17 +95,17 @@ export default function App() {
       if (data.error) { setConnectMsg("Error: " + data.error.message); return; }
       if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Logged in as ${data.authorize.loginid}`); socket.send(JSON.stringify({ balance: 1, subscribe: 1 })); }
       if (data.msg_type === "balance") setDerivBalance(data.balance.balance);
-      if (data.msg_type === "tick") { setRealPrice(data.tick.quote); setPrevPrice(displayPrice); }
+      if (data.msg_type === "tick") { if (!typing) { setRealPrice(data.tick.quote); setPrevPrice(displayPrice); } }
       if (data.msg_type === "buy") { setConnectMsg(`Trade Executed! ${data.buy.contract_id}`); setTradeHistory((prev) => [{ id: data.buy.contract_id, shortcode: data.buy.shortcode, price: data.buy.buy_price, time: new Date().toLocaleTimeString() }, ...prev]); }
     };
     socket.onclose = () => setIsAuthorized(false);
     return () => socket.close();
-  }, [activeAccount, symbol]);
+  }, [activeAccount, symbol, typing]);
 
   const authorizeToken = (token: string) => {
     setConnectMsg("Connecting...");
     if (wsDeriv.current && wsDeriv.current.readyState === 1) wsDeriv.current.send(JSON.stringify({ authorize: token }));
-    else { const s = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`); wsDeriv.current = s; s.onopen = () => { s.send(JSON.stringify({ authorize: token })); s.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); }; s.onmessage = (e) => { const data = JSON.parse(e.data); if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Connected! ${data.authorize.loginid}`); s.send(JSON.stringify({ balance: 1, subscribe: 1 })); } if (data.msg_type === "balance") setDerivBalance(data.balance.balance); if (data.msg_type === "tick") setRealPrice(data.tick.quote); }; }
+    else { const s = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`); wsDeriv.current = s; s.onopen = () => { s.send(JSON.stringify({ authorize: token })); s.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); }; s.onmessage = (e) => { const data = JSON.parse(e.data); if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Connected! ${data.authorize.loginid}`); s.send(JSON.stringify({ balance: 1, subscribe: 1 })); } if (data.msg_type === "balance") setDerivBalance(data.balance.balance); if (data.msg_type === "tick") { if (!typing) setRealPrice(data.tick.quote); } }; }
   };
   const loginWithToken = () => { const t = tokenInput.trim(); if (!t) return alert("Paste Deriv API Token"); localStorage.setItem("kirimi_deriv_token", t); setDerivToken(t); authorizeToken(t); setScreen("dashboard"); };
   const handleDerivLogin = () => { window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${DERIV_APP_ID}&l=EN&brand=deriv`; };
@@ -154,7 +155,6 @@ export default function App() {
     );
   };
 
-  // FIXED PAGE: forces scroll, no overflow-hidden lock
   const Page = ({ children }: any) => (
     <div className="bg-[#070B14] text-white w-full max-w-full box-border" style={{ minHeight: "100vh", overflowY: "auto", overflowX: "hidden", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
       <style>{`html,body{overflow-y:auto !important;height:auto !important;}`}</style>
@@ -230,13 +230,12 @@ export default function App() {
     </div>
   );
 
-  // FIXED: type="text" not number — typing now works on mobile
   const StakeBox = () => (
     <div className="bg-white/5 border border-white/10 rounded-3xl p-4 w-full box-border">
       <p className="text-sm font-bold">Stake — Type any amount you want</p>
       <div className="flex items-center gap-2 mt-3 w-full">
         <span className="text-2xl font-bold text-amber-400 shrink-0">$</span>
-        <input value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+        <input value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">You typed: <b className="text-white">${stake.toFixed(2)}</b> • Win = +${(stake*0.85).toFixed(2)} • Loss = -${stake.toFixed(2)} • Min $0.35</p>
       <p className="text-xs text-slate-400 mt-2">Quick pick:</p>
@@ -248,7 +247,7 @@ export default function App() {
       <p className="text-sm font-bold mb-2">Stake — Type any amount</p>
       <div className="flex items-center gap-2 w-full">
         <span className="text-2xl font-bold text-violet-400 shrink-0">$</span>
-        <input value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+        <input value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">SpeedBot stake: <b className="text-white">${speedStake.toFixed(2)}</b> • Win = +${(speedStake*0.85).toFixed(2)}</p>
       <div className="flex flex-wrap gap-2 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
@@ -289,14 +288,14 @@ export default function App() {
       {isAuthorized && <p className="text-xs text-emerald-400 font-bold mt-2 text-center">Logged in Deriv: {derivLogin}</p>}
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
         <p className="text-sm font-bold">Or connect with API Token (Real)</p>
-        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} type="text" placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} type="text" placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={loginWithToken} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Connect with Token</button>
         {connectMsg && <p className="text-xs font-bold text-amber-300 text-center">{connectMsg}</p>}
       </div>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
         <p className="text-sm font-bold">Demo Account — Email + Password</p>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} type="text" placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
-        <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={email} onChange={(e) => setEmail(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} type="text" placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={pass} onChange={(e) => setPass(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} type="password" placeholder="Password" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={login} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold">Log In</button>
         <button onClick={signup} className="w-full bg-white py-4 rounded-2xl font-bold text-sm text-black">Sign Up — Create Demo Account</button>
         <button onClick={() => setScreen("dashboard")} className="w-full bg-white/5 py-3 rounded-2xl font-semibold text-sm text-slate-300">← Back to Home</button>
@@ -323,7 +322,7 @@ export default function App() {
       <Chart />
       {tradeHistory.length > 0 && <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border"><p className="font-bold text-sm">Trade History</p>{tradeHistory.slice(0,5).map((t: any, i: number) => <p key={i} className="text-xs text-slate-300 mt-1">#{t.id} • {t.shortcode} • ${t.price}</p>)}</div>}
       <button onClick={() => { logout(); setScreen("auth"); }} className="w-full bg-white/5 py-3 rounded-2xl text-sm font-semibold mt-3 text-slate-300">Log Out → Go to Login / Sign Up</button>
-      {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10 box-border"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="text" inputMode="decimal" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} type="text" inputMode="tel" placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
+      {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10 box-border"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} type="text" inputMode="decimal" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} type="text" inputMode="tel" placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
       <BottomNav />
     </Page>
   );
