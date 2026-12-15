@@ -134,3 +134,71 @@ export default function App() {
     if (accountType === "DEMO") setBalance((b) => +(b + amt).toFixed(2));
     setResult(win ? `WIN! ${label} +$${(stake * 0.85).toFixed(2)} ${accountType}` : `LOSS! ${label} -$${stake.toFixed(2)} ${accountType}`);
   };
+  const doDeposit = () => {
+    const a = parseFloat(amount);
+    if (!a || a <= 0) return alert("Enter amount");
+    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Deposit via M-Pesa.");
+    if (!phone) return alert("Enter M-Pesa number");
+    setBalance((b) => b + a); setHistory((h) => [{ type: "Deposit DEMO", amount: a, phone }, ...h]);
+    alert(`Demo Deposit $${a} added`); setModal(""); setAmount(""); setPhone("");
+  };
+  const doWithdraw = () => {
+    const a = parseFloat(amount);
+    if (!a || a <= 0) return alert("Enter amount");
+    if (accountType === "REAL") return alert("REAL: Go to Deriv > Cashier > Withdraw.");
+    if (a > balance) return alert("Not enough balance");
+    if (!phone) return alert("Enter M-Pesa number");
+    setBalance((b) => b - a); setHistory((h) => [{ type: "Withdraw DEMO", amount: a, phone }, ...h]);
+    alert(`Demo Withdraw $${a} removed`); setModal(""); setAmount(""); setPhone("");
+  };
+  const showBalance = accountType === "REAL" ? (derivBalance ?? 0) : balance;
+  const isRealConnected = accountType === "REAL" && derivBalance !== null;
+
+  const AccountToggle = () => (
+    <button onClick={toggleAccount} className={`shrink-0 px-3 py-2 rounded-full font-black text-xs shadow-lg whitespace-nowrap ${accountType === "DEMO" ? "bg-amber-400 text-black" : "bg-red-500 text-white"}`}>
+      {accountType} ⇄ Switch
+    </button>
+  );
+
+  const Nav = ({ active }: any) => (
+    <div className="hidden md:flex flex-col w-[240px] shrink-0 bg-[#0B0F1E] border-r border-white/10 p-5 sticky top-0 h-screen">
+      <div className="flex items-center gap-2 mb-8"><div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-xl">K</div><div><p className="font-black tracking-tight leading-none">KIRIMI<span className="text-amber-400">TRADERS</span></p><p className="text-[10px] text-gray-500 tracking-widest mt-1">WEB APP • DERIV</p></div></div>
+      {[["dashboard", "🏠 Dashboard"],["manual", "📈 Manual Trading"],["bot", "🤖 Bot Trading"],["speedbot", "⚡⚡ Super SpeedBot"]].map(([s, label]: any) => (
+        <button key={s} onClick={() => setScreen(s)} className={`text-left p-3.5 rounded-xl mb-2 text-sm ${active === s ? "bg-amber-400 text-black font-black" : "hover:bg-white/5 text-gray-300"}`}>{label}</button>
+      ))}
+      <div className="mt-auto bg-white/[0.05] border border-white/10 rounded-2xl p-4">
+        <p className="text-xs font-bold text-gray-300">Account — Tap to switch</p>
+        <button onClick={toggleAccount} className={`w-full py-2.5 rounded-xl font-black text-sm mt-2 ${accountType === "DEMO" ? "bg-amber-400 text-black" : "bg-red-500 text-white"}`}>{accountType} ⇄ Switch</button>
+        <p className="text-xl font-black mt-3">${showBalance.toFixed(2)} <span className="text-[10px] text-gray-400 font-bold">USD</span></p>
+        <button onClick={logout} className="w-full bg-white/10 py-2 rounded-lg text-xs font-bold mt-3">Log Out</button>
+      </div>
+    </div>
+  );
+
+  const TopBar = ({ title }: any) => (
+    <div className="px-4 md:px-8 py-3 border-b border-white/10 bg-[#060913]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="md:hidden w-8 h-8 rounded-lg bg-amber-400 text-black font-black flex items-center justify-center shrink-0 text-sm">K</div>
+          <h1 className="font-black text-base md:text-2xl leading-none truncate">{title}</h1>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:block text-xs font-bold bg-white/[0.06] border border-white/10 rounded-full px-3 py-2">${price.toFixed(2)}</span>
+          <AccountToggle />
+        </div>
+      </div>
+      <p className="text-[11px] text-gray-400 mt-1.5">XAU/USD ${price.toFixed(2)} • Last digit {Math.floor(price) % 10} • Balance ${showBalance.toFixed(2)}</p>
+    </div>
+  );
+
+  const MobileNav = () => (
+    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0B0F1E]/95 backdrop-blur border-t border-white/10 flex justify-around py-2.5 px-2 z-30">
+      {[["dashboard","🏠","Home"],["manual","📈","Manual"],["bot","🤖","Bot"],["speedbot","⚡","Speed"]].map(([s,icon,label]:any) => (
+        <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 text-[11px] font-bold px-3 ${screen===s ? "text-amber-400" : "text-gray-400"}`}><span className="text-xl">{icon}</span>{label}</button>
+      ))}
+    </div>
+  );
+
+  if (screen === "home") return (
+    <div className="min-h-screen bg-[#060913] text-white">
+      <div className="max-w-[1200px] mx-auto px-5 md:px-8 py-5 flex justify-between items-center gap-3"><div className="flex items-center gap-2 shrink-0"><div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-600 flex items-center justify-center font-black text-black text-xl">K</div
