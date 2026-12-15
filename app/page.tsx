@@ -45,6 +45,8 @@ export default function App() {
   const [activeAccount, setActiveAccount] = useState<any>(null);
   const [tradeHistory, setTradeHistory] = useState<any[]>([]);
   const [typing, setTyping] = useState(false);
+  const stakeRef = useRef<any>(null);
+  const speedStakeRef = useRef<any>(null);
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
@@ -52,6 +54,14 @@ export default function App() {
   const setCustomSpeedStake = (v: string) => { setSpeedStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setSpeedStake(n); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
   const pickSpeedStake = (s: number) => { setSpeedStake(s); setSpeedStakeInput(String(s)); };
+
+  // Keep keyboard open: if we were typing and input lost focus, refocus it
+  useEffect(() => {
+    if (typing) {
+      const el = screen === "speedbot" ? speedStakeRef.current : stakeRef.current;
+      if (el && document.activeElement !== el) { try { el.focus(); } catch {} }
+    }
+  });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -230,36 +240,37 @@ export default function App() {
     </div>
   );
 
-  const StakeBox = () => (
-    <div className="bg-white/5 border border-white/10 rounded-3xl p-4 w-full box-border">
-      <p className="text-sm font-bold">Stake — Type any amount you want</p>
-      <div className="flex items-center gap-2 mt-3 w-full">
-        <span className="text-2xl font-bold text-amber-400 shrink-0">$</span>
-        <input value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
-      </div>
-      <p className="text-[11px] text-slate-400 mt-1.5">You typed: <b className="text-white">${stake.toFixed(2)}</b> • Win = +${(stake*0.85).toFixed(2)} • Loss = -${stake.toFixed(2)} • Min $0.35</p>
-      <p className="text-xs text-slate-400 mt-2">Quick pick:</p>
-      <div className="flex flex-wrap gap-2 mt-1.5">{[0.35, 1, 2, 5, 10, 50].map((s) => <button key={s} onClick={() => pickStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${stake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
-    </div>
-  );
-  const SpeedStakeBox = () => (
-    <div className="w-full box-border">
-      <p className="text-sm font-bold mb-2">Stake — Type any amount</p>
-      <div className="flex items-center gap-2 w-full">
-        <span className="text-2xl font-bold text-violet-400 shrink-0">$</span>
-        <input value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
-      </div>
-      <p className="text-[11px] text-slate-400 mt-1.5">SpeedBot stake: <b className="text-white">${speedStake.toFixed(2)}</b> • Win = +${(speedStake*0.85).toFixed(2)}</p>
-      <div className="flex flex-wrap gap-2 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
-    </div>
-  );
-
   const TradeButtons = () => (
     <div className="grid grid-cols-2 gap-2 mt-3 w-full">
       {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">MATCHES {digit} • ${stake}</button><button onClick={() => buy("Differs")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">DIFFERS {digit} • ${stake}</button></>}
       {tradeType === "RISEFALL" && <><button onClick={() => buy("Rise")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">↑ RISE • ${stake}</button><button onClick={() => buy("Fall")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">↓ FALL • ${stake}</button></>}
       {tradeType === "OVERUNDER" && <><button onClick={() => buy("Over")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">OVER {digit} • ${stake}</button><button onClick={() => buy("Under")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">UNDER {digit} • ${stake}</button></>}
       {tradeType === "EVENODD" && <><button onClick={() => buy("Even")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">EVEN • ${stake}</button><button onClick={() => buy("Odd")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">ODD • ${stake}</button></>}
+    </div>
+  );
+
+  // INLINED STAKE BOXES - no <StakeBox /> component anymore, so input never remounts
+  const ManualStakeBox = (
+    <div className="bg-white/5 border border-white/10 rounded-3xl p-4 w-full box-border">
+      <p className="text-sm font-bold">Stake — Type any amount you want</p>
+      <div className="flex items-center gap-2 mt-3 w-full">
+        <span className="text-2xl font-bold text-amber-400 shrink-0">$</span>
+        <input ref={stakeRef} key="manual-stake" value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+      </div>
+      <p className="text-[11px] text-slate-400 mt-1.5">You typed: <b className="text-white">${stake.toFixed(2)}</b> • Win = +${(stake*0.85).toFixed(2)} • Loss = -${stake.toFixed(2)} • Min $0.35</p>
+      <p className="text-xs text-slate-400 mt-2">Quick pick:</p>
+      <div className="flex flex-wrap gap-2 mt-1.5">{[0.35, 1, 2, 5, 10, 50].map((s) => <button key={s} onClick={() => pickStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${stake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
+    </div>
+  );
+  const SpeedStakeBoxInline = (
+    <div className="w-full box-border">
+      <p className="text-sm font-bold mb-2">Stake — Type any amount</p>
+      <div className="flex items-center gap-2 w-full">
+        <span className="text-2xl font-bold text-violet-400 shrink-0">$</span>
+        <input ref={speedStakeRef} key="speed-stake" value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+      </div>
+      <p className="text-[11px] text-slate-400 mt-1.5">SpeedBot stake: <b className="text-white">${speedStake.toFixed(2)}</b> • Win = +${(speedStake*0.85).toFixed(2)}</p>
+      <div className="flex flex-wrap gap-2 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
     </div>
   );
 
@@ -348,7 +359,7 @@ export default function App() {
       <p className="text-sm font-bold mt-4 mb-2">2 • Digit % — Green Hot, Red Cold</p>
       <DigitGrid />
       <p className="text-sm font-bold mt-4 mb-2">3 • Stake — Type Your Own</p>
-      <StakeBox />
+      {ManualStakeBox}
       <div className="flex gap-2 mt-3 w-full"><p className="text-xs text-slate-400 flex-1 pt-2">Duration:</p>{[5,10].map((d) => <button key={d} onClick={() => setDuration(d)} className={`px-4 py-2 rounded-full text-xs font-bold ${duration===d ? "bg-white text-black" : "bg-white/10"}`}>{d} ticks</button>)}</div>
       <TradeButtons />
       <p className="text-center text-[11px] text-slate-500 mt-2">{accountType} • {symbol} • {duration} ticks • Stake ${stake.toFixed(2)}</p>
@@ -370,7 +381,7 @@ export default function App() {
       <div className="grid grid-cols-2 gap-2 w-full"><button onClick={() => setSpeedMode("SUPER")} className={`py-3.5 rounded-2xl font-bold text-sm min-w-0 ${speedMode==="SUPER" ? "bg-violet-500 text-white" : "bg-white/10"}`}>SUPER • 5/sec</button><button onClick={() => setSpeedMode("TURBO")} className={`py-3.5 rounded-2xl font-bold text-sm min-w-0 ${speedMode==="TURBO" ? "bg-fuchsia-500 text-white" : "bg-white/10"}`}>TURBO • 10/sec</button></div>
       <p className="text-sm font-bold mt-4 mb-2">Avoid Green Digit</p>
       <DigitGrid />
-      <div className="mt-4"><SpeedStakeBox /></div>
+      <div className="mt-4">{SpeedStakeBoxInline}</div>
       <div className="flex gap-2 mt-4 w-full"><button onClick={() => { if (accountType==="REAL") return alert("SpeedBot DEMO only. Tap DEMO."); setSpeedRunning(!speedRunning); }} className={`flex-1 min-w-0 py-4 rounded-2xl font-bold ${speedRunning ? "bg-red-600" : "bg-violet-500"}`}>{speedRunning ? "■ STOP" : `▶ START • $${speedStake.toFixed(2)}`}</button><button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-5 py-4 rounded-2xl font-semibold bg-white/10 text-sm shrink-0">Reset</button></div>
       <div className="space-y-2 mt-4">{speedLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-white/5 p-3 rounded-xl">{l}</p>)}</div>
       <BottomNav />
@@ -386,7 +397,7 @@ export default function App() {
         <Chart />
         <p className="text-sm text-slate-400 mt-2">Balance ${showBalance.toFixed(2)} • Bot Profit ${botProfit.toFixed(2)}</p>
       </div>
-      <div className="mt-4"><StakeBox /></div>
+      <div className="mt-4">{ManualStakeBox}</div>
       <button onClick={() => setRunning(!running)} className={`w-full py-4 rounded-2xl font-bold mt-3 ${running ? "bg-red-600" : "bg-emerald-500"}`}>{running ? "■ STOP BOT" : `▶ START BOT • $${stake.toFixed(2)}`}</button>
       <div className="mt-4"><DigitGrid /></div>
       <BottomNav />
