@@ -26,7 +26,7 @@ export default function App() {
   const [derivToken, setDerivToken] = useState("");
   const [derivBalance, setDerivBalance] = useState<number | null>(null);
   const [derivLogin, setDerivLogin] = useState("");
-  const [connectMsg, setConnectMsg] = useState("");
+  const [connectMsg, setConnectMsg] = useState("Connecting to Deriv LIVE...");
   const [tokenInput, setTokenInput] = useState("");
   const [speedRunning, setSpeedRunning] = useState(false);
   const [speedProfit, setSpeedProfit] = useState(0);
@@ -44,11 +44,12 @@ export default function App() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [activeAccount, setActiveAccount] = useState<any>(null);
   const [tradeHistory, setTradeHistory] = useState<any[]>([]);
+  const [tickCount, setTickCount] = useState(0);
+  const [lastTickTime, setLastTickTime] = useState("");
   const wsDeriv = useRef<any>(null);
 
-  // LIVE: use Deriv live price whenever we have it, even in DEMO. Only fallback to fake if no live yet.
   const displayPrice = realPrice !== null ? realPrice : price;
-  const isLive = realPrice !== null;
+  const isLive = realPrice !== null && tickCount > 0;
   const changeStake = (d: number) => { const n = Math.max(0.35, +(stake + d).toFixed(2)); setStake(n); setStakeInput(String(n)); };
   const changeSpeedStake = (d: number) => { const n = Math.max(0.35, +(speedStake + d).toFixed(2)); setSpeedStake(n); setSpeedStakeInput(String(n)); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -63,18 +64,17 @@ export default function App() {
       const saved = localStorage.getItem("deriv_accounts");
       if (saved) { const p = JSON.parse(saved); setAccounts(p); setActiveAccount(p[0]); }
       const st = localStorage.getItem("kirimi_deriv_token");
-      if (st) { setDerivToken(st); authorizeToken(st); }
+      if (st) { setDerivToken(st); }
     }
     const su = localStorage.getItem("kirimi_user");
     if (su) { setUser(JSON.parse(su)); setScreen("dashboard"); }
   }, []);
 
-  // Fake price ONLY until live arrives - stops once live is here
   useEffect(() => {
-    if (isAuthorized || isLive) return;
+    if (isLive) return;
     const id = setInterval(() => setPrice((p) => { setPrevPrice(p); const np = +(p + (Math.random() - 0.48) * 1.2).toFixed(2); setPriceHist((h) => [...h.slice(-29), np]); return np; }), 1000);
     return () => clearInterval(id);
-  }, [isAuthorized, isLive]);
+  }, [isLive]);
 
   useEffect(() => {
     const last = Math.floor(displayPrice) % 10;
@@ -87,26 +87,48 @@ export default function App() {
   const maxPct = Math.max(...digitPct);
   const minPct = Math.min(...digitPct);
 
+  // LIVE SOCKET - single socket, reconnects if no tick in 5s
   useEffect(() => {
-    const socket = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`);
-    wsDeriv.current = socket;
-    socket.onopen = () => { setConnectMsg("Connected to Deriv API - LIVE"); socket.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); const tok = activeAccount?.token || derivToken; if (tok) socket.send(JSON.stringify({ authorize: tok })); };
-    socket.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      if (data.error) { setConnectMsg("Error: " + data.error.message); return; }
-      if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Logged in as ${data.authorize.loginid}`); socket.send(JSON.stringify({ balance: 1, subscribe: 1 })); }
-      if (data.msg_type === "balance") setDerivBalance(data.balance.balance);
-      if (data.msg_type === "tick") { setRealPrice(data.tick.quote); setPrevPrice(displayPrice); setConnectMsg(`LIVE ${symbol} • ${data.tick.quote}`); }
-      if (data.msg_type === "buy") { setConnectMsg(`Trade Executed! ${data.buy.contract_id}`); setTradeHistory((prev) => [{ id: data.buy.contract_id, shortcode: data.buy.shortcode, price: data.buy.buy_price, time: new Date().toLocaleTimeString() }, ...prev]); }
+    let closed = false;
+    let reconnectTimer: any = null;
+    const connect = () => {
+      if (closed) return;
+      setConnectMsg(`Connecting LIVE ${symbol}...`);
+      const socket = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`);
+      wsDeriv.current = socket;
+      socket.onopen = () => {
+        setConnectMsg(`Connected - waiting for ${symbol} tick...`);
+        socket.send(JSON.stringify({ ticks: symbol, subscribe: 1 }));
+        const tok = localStorage.getItem("kirimi_deriv_token");
+        const savedAcc = localStorage.getItem("deriv_accounts");
+        if (tok) socket.send(JSON.stringify({ authorize: tok }));
+        else if (savedAcc) { try { const p = JSON.parse(savedAcc); if (p[0]?.token) socket.send(JSON.stringify({ authorize: p[0].token })); } catch {} }
+      };
+      socket.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.error) { setConnectMsg("Deriv Error: " + data.error.message + " - code " + data.error.code); return; }
+        if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Logged in ${data.authorize.loginid} - LIVE`); socket.send(JSON.stringify({ balance: 1, subscribe: 1 })); }
+        if (data.msg_type === "balance") setDerivBalance(data.balance.balance);
+        if (data.msg_type === "tick") {
+          setRealPrice(data.tick.quote);
+          setPrevPrice((prev) => prev);
+          setTickCount((c) => c + 1);
+          setLastTickTime(new Date().toLocaleTimeString());
+          setConnectMsg(`LIVE ${symbol} • ${data.tick.quote} • tick #${tickCount + 1}`);
+        }
+        if (data.msg_type === "buy") { setConnectMsg(`Trade Executed! ${data.buy.contract_id}`); setTradeHistory((prev) => [{ id: data.buy.contract_id, shortcode: data.buy.shortcode, price: data.buy.buy_price, time: new Date().toLocaleTimeString() }, ...prev]); }
+      };
+      socket.onerror = () => { setConnectMsg("WebSocket ERROR - Deriv blocked / no internet - retrying..."); };
+      socket.onclose = () => { if (!closed) { setConnectMsg("Disconnected - reconnecting in 3s..."); reconnectTimer = setTimeout(connect, 3000); } };
     };
-    socket.onclose = () => setIsAuthorized(false);
-    return () => socket.close();
-  }, [activeAccount, symbol]);
+    connect();
+    return () => { closed = true; if (reconnectTimer) clearTimeout(reconnectTimer); try { wsDeriv.current?.close(); } catch {} };
+  }, [symbol]);
 
   const authorizeToken = (token: string) => {
-    setConnectMsg("Connecting...");
+    setConnectMsg("Authorizing token...");
     if (wsDeriv.current && wsDeriv.current.readyState === 1) wsDeriv.current.send(JSON.stringify({ authorize: token }));
-    else { const s = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`); wsDeriv.current = s; s.onopen = () => { s.send(JSON.stringify({ authorize: token })); s.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); }; s.onmessage = (e) => { const data = JSON.parse(e.data); if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Connected! ${data.authorize.loginid}`); s.send(JSON.stringify({ balance: 1, subscribe: 1 })); } if (data.msg_type === "balance") setDerivBalance(data.balance.balance); if (data.msg_type === "tick") setRealPrice(data.tick.quote); }; }
+    else setConnectMsg("Socket not ready, wait 2s and try again");
   };
   const loginWithToken = () => { const t = tokenInput.trim(); if (!t) return alert("Paste Deriv API Token"); localStorage.setItem("kirimi_deriv_token", t); setDerivToken(t); authorizeToken(t); setScreen("dashboard"); };
   const handleDerivLogin = () => { window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${DERIV_APP_ID}&l=EN&brand=deriv`; };
@@ -163,16 +185,26 @@ export default function App() {
     </div>
   );
 
+  const LiveBanner = () => (
+    <div className={`w-full rounded-2xl p-3 mt-2 box-border ${isLive ? "bg-emerald-500/15 border border-emerald-400/30" : "bg-red-500/15 border border-red-400/30"}`}>
+      <p className={`text-xs font-bold ${isLive ? "text-emerald-300" : "text-red-300"}`}>{isLive ? `● LIVE • ${symbol} $${displayPrice.toFixed(2)}` : `○ NOT LIVE • Using demo price $${displayPrice.toFixed(2)}`}</p>
+      <p className="text-[11px] text-slate-300 mt-1">Ticks received: <b className="text-white">{tickCount}</b> {lastTickTime ? `• Last tick ${lastTickTime}` : ""}</p>
+      <p className="text-[11px] text-slate-400 mt-0.5 break-words">{connectMsg}</p>
+      <p className="text-[11px] text-slate-400">Digits % is from {isLive ? "LIVE ticks" : "demo ticks"} — when ticks start, Digits % will move with live price.</p>
+    </div>
+  );
+
   const LoginBar = () => (
     <div className="w-full box-border mt-3">
+      <LiveBanner />
       {isAuthorized || user ? (
-        <div className="flex flex-wrap gap-2 w-full">
+        <div className="flex flex-wrap gap-2 w-full mt-2">
           <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-amber-400 text-black py-3 rounded-full font-bold text-sm">Login / Switch Account</button>
           <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-white/10 py-3 rounded-full font-semibold text-sm">Sign Up New</button>
           <button onClick={() => { logout(); setScreen("auth"); }} className="px-4 py-3 rounded-full font-semibold text-sm bg-white/5">Log Out</button>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2 w-full">
+        <div className="flex flex-wrap gap-2 w-full mt-2">
           <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-amber-400 text-black py-3 rounded-full font-bold text-sm">Log In</button>
           <button onClick={() => setScreen("auth")} className="flex-1 min-w-[120px] bg-white py-3 rounded-full font-bold text-sm text-black">Sign Up</button>
         </div>
@@ -181,8 +213,7 @@ export default function App() {
         <button onClick={handleDerivLogin} className="flex-1 min-w-[140px] bg-[#FF444F] py-3 rounded-full font-bold text-sm">Login with Deriv → Real</button>
         {!isAuthorized && <button onClick={() => setScreen("auth")} className="px-4 py-3 rounded-full font-semibold text-xs bg-white/10">Connect Token</button>}
       </div>
-      <p className="text-[11px] mt-1.5 font-bold">{isLive ? <span className="text-emerald-400">● LIVE PRICE from Deriv • {symbol} ${displayPrice.toFixed(2)}</span> : <span className="text-amber-300">○ Connecting to Deriv LIVE... (using demo price for now)</span>}</p>
-      {isAuthorized ? <p className="text-[11px] text-emerald-400 font-bold">● Logged in Deriv: {derivLogin}</p> : user ? <p className="text-[11px] text-slate-400">Logged in Demo as: {user.email} • Price still LIVE, trades are DEMO</p> : <p className="text-[11px] text-slate-400">Not logged in — Price is LIVE, trades are DEMO until you Login with Deriv</p>}
+      {isAuthorized ? <p className="text-[11px] text-emerald-400 font-bold mt-1.5">● Logged in Deriv: {derivLogin}</p> : user ? <p className="text-[11px] text-slate-400 mt-1.5">Logged in Demo as: {user.email} • Price {isLive ? "LIVE" : "DEMO"}</p> : <p className="text-[11px] text-slate-400 mt-1.5">Not logged in — Price {isLive ? "LIVE" : "DEMO"}, trades are DEMO</p>}
     </div>
   );
 
@@ -221,14 +252,14 @@ export default function App() {
 
   const DigitGrid = () => (
     <div className="bg-white/5 border border-white/10 rounded-2xl p-2 w-full box-border" style={{ minWidth: 0 }}>
-      <div className="flex justify-between"><p className="text-sm font-bold">Digits • % {isLive ? "• LIVE" : ""}</p><p className="text-[11px] text-slate-400">{totalDigits} ticks</p></div>
+      <div className="flex justify-between"><p className="text-sm font-bold">Digits • % {isLive ? "• LIVE" : "• DEMO"}</p><p className="text-[11px] text-slate-400">{totalDigits} ticks • Live ticks {tickCount}</p></div>
       <div className="grid grid-cols-5 gap-1 mt-2 w-full" style={{ minWidth: 0 }}>
         {["0","1","2","3","4","5","6","7","8","9"].map((d) => {
           const di = parseInt(d); const p = digitPct[di];
           return <button key={d} onClick={() => setDigit(d)} style={{ minWidth: 0 }} className={`rounded-lg py-2 px-0 text-center border overflow-hidden ${digit===d ? "border-amber-400 border-2" : "border-transparent"} ${p===maxPct ? "bg-emerald-500 text-white" : p===minPct ? "bg-red-500 text-white" : "bg-white/10"}`}><p className="font-bold leading-none text-sm">{d}</p><p className="text-[10px] font-bold mt-1">{p}%</p></button>;
         })}
       </div>
-      <p className="text-xs text-slate-400 mt-2">Most: <b className="text-emerald-400">{digitPct.indexOf(maxPct)} • {maxPct}%</b> • Least: <b className="text-red-400">{digitPct.indexOf(minPct)} • {minPct}%</b></p>
+      <p className="text-xs text-slate-400 mt-2">Most: <b className="text-emerald-400">{digitPct.indexOf(maxPct)} • {maxPct}%</b> • Least: <b className="text-red-400">{digitPct.indexOf(minPct)} • {minPct}%</b> • {isLive ? "From LIVE price" : "From DEMO price"}</p>
     </div>
   );
 
@@ -306,7 +337,7 @@ export default function App() {
         <p className="text-sm font-bold">Or connect with API Token (Real)</p>
         <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} type="text" placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={loginWithToken} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Connect with Token</button>
-        {connectMsg && <p className="text-xs font-bold text-amber-300 text-center">{connectMsg}</p>}
+        {connectMsg && <p className="text-xs font-bold text-amber-300 text-center break-words">{connectMsg}</p>}
       </div>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
         <p className="text-sm font-bold">Demo Account — Email + Password</p>
