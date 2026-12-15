@@ -275,4 +275,4 @@ export default function DerivTradingApp() {
                 type="number"
                 min="1"
                 value={stake}
-                onChange={(e) => setStake(Number(e.target.value))}
+                onChange={(e) => se
