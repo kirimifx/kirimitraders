@@ -46,7 +46,9 @@ export default function App() {
   const [tradeHistory, setTradeHistory] = useState<any[]>([]);
   const wsDeriv = useRef<any>(null);
 
-  const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
+  // LIVE: use Deriv live price whenever we have it, even in DEMO. Only fallback to fake if no live yet.
+  const displayPrice = realPrice !== null ? realPrice : price;
+  const isLive = realPrice !== null;
   const changeStake = (d: number) => { const n = Math.max(0.35, +(stake + d).toFixed(2)); setStake(n); setStakeInput(String(n)); };
   const changeSpeedStake = (d: number) => { const n = Math.max(0.35, +(speedStake + d).toFixed(2)); setSpeedStake(n); setSpeedStakeInput(String(n)); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -67,16 +69,17 @@ export default function App() {
     if (su) { setUser(JSON.parse(su)); setScreen("dashboard"); }
   }, []);
 
+  // Fake price ONLY until live arrives - stops once live is here
   useEffect(() => {
-    if (isAuthorized) return;
+    if (isAuthorized || isLive) return;
     const id = setInterval(() => setPrice((p) => { setPrevPrice(p); const np = +(p + (Math.random() - 0.48) * 1.2).toFixed(2); setPriceHist((h) => [...h.slice(-29), np]); return np; }), 1000);
     return () => clearInterval(id);
-  }, [isAuthorized]);
+  }, [isAuthorized, isLive]);
 
   useEffect(() => {
     const last = Math.floor(displayPrice) % 10;
     setDigitCounts((c) => { const n = [...c]; n[last] += 1; return n; });
-    if (isAuthorized) setPriceHist((h) => [...h.slice(-29), displayPrice]);
+    setPriceHist((h) => [...h.slice(-29), displayPrice]);
   }, [displayPrice]);
 
   const totalDigits = digitCounts.reduce((a,b) => a+b, 0);
@@ -87,13 +90,13 @@ export default function App() {
   useEffect(() => {
     const socket = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`);
     wsDeriv.current = socket;
-    socket.onopen = () => { setConnectMsg("Connected to Deriv API"); socket.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); const tok = activeAccount?.token || derivToken; if (tok) socket.send(JSON.stringify({ authorize: tok })); };
+    socket.onopen = () => { setConnectMsg("Connected to Deriv API - LIVE"); socket.send(JSON.stringify({ ticks: symbol, subscribe: 1 })); const tok = activeAccount?.token || derivToken; if (tok) socket.send(JSON.stringify({ authorize: tok })); };
     socket.onmessage = (e) => {
       const data = JSON.parse(e.data);
       if (data.error) { setConnectMsg("Error: " + data.error.message); return; }
       if (data.msg_type === "authorize") { setIsAuthorized(true); setDerivBalance(data.authorize.balance); setDerivLogin(data.authorize.loginid); setAccountType(data.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL"); setConnectMsg(`Logged in as ${data.authorize.loginid}`); socket.send(JSON.stringify({ balance: 1, subscribe: 1 })); }
       if (data.msg_type === "balance") setDerivBalance(data.balance.balance);
-      if (data.msg_type === "tick") { setRealPrice(data.tick.quote); setPrevPrice(displayPrice); }
+      if (data.msg_type === "tick") { setRealPrice(data.tick.quote); setPrevPrice(displayPrice); setConnectMsg(`LIVE ${symbol} • ${data.tick.quote}`); }
       if (data.msg_type === "buy") { setConnectMsg(`Trade Executed! ${data.buy.contract_id}`); setTradeHistory((prev) => [{ id: data.buy.contract_id, shortcode: data.buy.shortcode, price: data.buy.buy_price, time: new Date().toLocaleTimeString() }, ...prev]); }
     };
     socket.onclose = () => setIsAuthorized(false);
@@ -146,9 +149,9 @@ export default function App() {
     const up = priceHist[priceHist.length - 1] >= priceHist[0];
     return (
       <div className="bg-black/30 rounded-2xl p-3 mt-3 w-full box-border overflow-hidden">
-        <div className="flex justify-between"><p className="text-[11px] text-slate-400 font-bold">{symbol} • CHART • LIVE</p><p className={`text-[11px] font-bold ${up ? "text-emerald-400" : "text-red-400"}`}>{up ? "▲ Rising" : "▼ Falling"}</p></div>
+        <div className="flex justify-between"><p className="text-[11px] text-slate-400 font-bold">{symbol} • CHART • {isLive ? "LIVE DERIV" : "CONNECTING..."}</p><p className={`text-[11px] font-bold ${up ? "text-emerald-400" : "text-red-400"}`}>{up ? "▲ Rising" : "▼ Falling"}</p></div>
         <svg viewBox="0 0 300 70" className="w-full h-[80px] mt-1"><polyline fill="none" stroke={up ? "#10b981" : "#ef4444"} strokeWidth="2.5" points={points} /><circle cx="300" cy={60 - ((priceHist[priceHist.length-1]-min)/range)*50} r="4" fill={up ? "#10b981" : "#ef4444"} /></svg>
-        <div className="flex justify-between text-[10px] text-slate-500"><span>Low ${min.toFixed(2)}</span><span>Now ${displayPrice.toFixed(2)}</span><span>High ${max.toFixed(2)}</span></div>
+        <div className="flex justify-between text-[10px] text-slate-500"><span>Low ${min.toFixed(2)}</span><span>Now ${displayPrice.toFixed(2)} {isLive ? "• LIVE" : "• DEMO"}</span><span>High ${max.toFixed(2)}</span></div>
       </div>
     );
   };
@@ -178,7 +181,8 @@ export default function App() {
         <button onClick={handleDerivLogin} className="flex-1 min-w-[140px] bg-[#FF444F] py-3 rounded-full font-bold text-sm">Login with Deriv → Real</button>
         {!isAuthorized && <button onClick={() => setScreen("auth")} className="px-4 py-3 rounded-full font-semibold text-xs bg-white/10">Connect Token</button>}
       </div>
-      {isAuthorized ? <p className="text-[11px] text-emerald-400 font-bold mt-1.5">● Logged in Deriv: {derivLogin}</p> : user ? <p className="text-[11px] text-slate-400 mt-1.5">Logged in Demo as: {user.email}</p> : <p className="text-[11px] text-slate-400 mt-1.5">Not logged in — tap Log In / Sign Up above, or Login with Deriv for Real.</p>}
+      <p className="text-[11px] mt-1.5 font-bold">{isLive ? <span className="text-emerald-400">● LIVE PRICE from Deriv • {symbol} ${displayPrice.toFixed(2)}</span> : <span className="text-amber-300">○ Connecting to Deriv LIVE... (using demo price for now)</span>}</p>
+      {isAuthorized ? <p className="text-[11px] text-emerald-400 font-bold">● Logged in Deriv: {derivLogin}</p> : user ? <p className="text-[11px] text-slate-400">Logged in Demo as: {user.email} • Price still LIVE, trades are DEMO</p> : <p className="text-[11px] text-slate-400">Not logged in — Price is LIVE, trades are DEMO until you Login with Deriv</p>}
     </div>
   );
 
@@ -201,7 +205,7 @@ export default function App() {
           <button key={s} onClick={() => setSymbol(s)} className={`px-2.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap ${symbol===s ? "bg-white text-black" : "bg-white/10 text-white"}`}>{s === "1HZ100V" ? "V100(1s)" : s}</button>
         ))}
       </div>
-      <p className="text-[11px] text-slate-400 mt-1.5">Now trading: <b className="text-white">{symbol}</b> • Price ${displayPrice.toFixed(2)} • {isAuthorized ? "REAL LIVE ticks" : "DEMO ticks"}</p>
+      <p className="text-[11px] text-slate-400 mt-1.5">Now trading: <b className="text-white">{symbol}</b> • Price ${displayPrice.toFixed(2)} • {isLive ? "LIVE DERIV ticks" : "Connecting..."}</p>
     </div>
   );
 
@@ -217,7 +221,7 @@ export default function App() {
 
   const DigitGrid = () => (
     <div className="bg-white/5 border border-white/10 rounded-2xl p-2 w-full box-border" style={{ minWidth: 0 }}>
-      <div className="flex justify-between"><p className="text-sm font-bold">Digits • %</p><p className="text-[11px] text-slate-400">{totalDigits} ticks</p></div>
+      <div className="flex justify-between"><p className="text-sm font-bold">Digits • % {isLive ? "• LIVE" : ""}</p><p className="text-[11px] text-slate-400">{totalDigits} ticks</p></div>
       <div className="grid grid-cols-5 gap-1 mt-2 w-full" style={{ minWidth: 0 }}>
         {["0","1","2","3","4","5","6","7","8","9"].map((d) => {
           const di = parseInt(d); const p = digitPct[di];
@@ -281,7 +285,7 @@ export default function App() {
       <h1 className="text-[32px] leading-[1.05] font-bold mt-1">Trade Smart.<br /><span className="text-amber-400">Trade With Kirimi.</span></h1>
       <p className="text-slate-400 text-sm mt-2">Real Deriv + Demo. Tap DEMO/REAL above, tap a Market, then Trade.</p>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-4 w-full box-border">
-        <p className="text-xs text-slate-400 font-bold">{symbol} • {isAuthorized ? "REAL LIVE" : "DEMO"}</p>
+        <p className="text-xs text-slate-400 font-bold">{symbol} • {isLive ? "LIVE DERIV" : "CONNECTING..."}</p>
         <p className="text-4xl font-bold mt-1">${displayPrice.toFixed(2)}</p>
         <Chart />
         <div className="mt-3"><DigitGrid /></div>
@@ -345,7 +349,7 @@ export default function App() {
       <h2 className="text-xl font-bold">Manual Trading</h2>
       <p className="text-xs text-slate-400">Market: <b className="text-white">{symbol}</b> • Duration {duration} ticks</p>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border">
-        <div className="flex justify-between"><p className="text-xs text-slate-400 font-bold">{symbol} • LIVE</p><p className="text-xs text-emerald-400 font-bold">Last digit {Math.floor(displayPrice) % 10}</p></div>
+        <div className="flex justify-between"><p className="text-xs text-slate-400 font-bold">{symbol} • {isLive ? "LIVE" : "CONNECTING"}</p><p className="text-xs text-emerald-400 font-bold">Last digit {Math.floor(displayPrice) % 10}</p></div>
         <p className="text-4xl font-bold mt-1">${displayPrice.toFixed(2)}</p>
         <Chart />
         <p className="text-sm text-slate-400 mt-2">Balance ${showBalance.toFixed(2)} • Profit <span className={profit>=0 ? "text-emerald-400" : "text-red-400"}>${profit.toFixed(2)}</span></p>
@@ -363,7 +367,7 @@ export default function App() {
       {ManualStakeBox}
       <div className="flex gap-2 mt-3 w-full"><p className="text-xs text-slate-400 flex-1 pt-2">Duration:</p>{[5,10].map((d) => <button key={d} onClick={() => setDuration(d)} className={`px-4 py-2 rounded-full text-xs font-bold ${duration===d ? "bg-white text-black" : "bg-white/10"}`}>{d} ticks</button>)}</div>
       <TradeButtons />
-      <p className="text-center text-[11px] text-slate-500 mt-2">{accountType} • {symbol} • {duration} ticks • Stake ${stake.toFixed(2)}</p>
+      <p className="text-center text-[11px] text-slate-500 mt-2">{accountType} • {symbol} • {duration} ticks • Stake ${stake.toFixed(2)} • {isLive ? "LIVE" : "CONNECTING"}</p>
       <BottomNav />
     </Page>
   );
@@ -371,7 +375,7 @@ export default function App() {
   if (screen === "speedbot") return (
     <Page>
       <AccountBar />
-      <h2 className="text-xl font-bold">Super SpeedBot</h2><p className="text-xs text-slate-400">DEMO only • Market {symbol}</p>
+      <h2 className="text-xl font-bold">Super SpeedBot</h2><p className="text-xs text-slate-400">DEMO only • Market {symbol} • {isLive ? "LIVE PRICE" : "CONNECTING"}</p>
       <div className="bg-violet-500/15 border border-violet-400/20 rounded-3xl p-3 mt-3 w-full box-border" style={{ minWidth: 0 }}>
         <p className="text-xs text-slate-300 font-bold">PROFIT</p>
         <p className={`text-4xl font-bold mt-1 ${speedProfit>=0 ? "text-emerald-400" : "text-red-400"}`}>{speedProfit>=0 ? "+" : ""}${speedProfit.toFixed(2)}</p>
