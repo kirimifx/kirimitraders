@@ -155,36 +155,31 @@ export default function App() {
     const amt = win ? stake*0.85 : -stake; setProfit((p) => +(p+amt).toFixed(2)); if (accountType === "DEMO") setBalance((b) => +(b+amt).toFixed(2)); setResult(win ? `WIN • ${label} +$${(stake*0.85).toFixed(2)}` : `LOSS • ${label} -$${stake.toFixed(2)}`);
   };
 
-  // --- APP SHELL ---
+  // --- APP SHELL - FULL WIDTH, NO SPLIT ---
   const AppShell = ({ children, title }: any) => (
-    <div className="bg-[#0A0A0A] w-full flex justify-center" style={{ minHeight: "100vh" }}>
-      <style>{`html,body{margin:0 !important;padding:0 !important;background:#0A0A0A !important;overscroll-behavior:none !important;} *,*::before,*::after{box-sizing:border-box !important;}`}</style>
-      <div className="bg-[#F2F3F5] text-[#222] w-full relative flex flex-col overflow-hidden" style={{ maxWidth: "430px", minHeight: "100dvh", height: "100dvh" }}>
-        {/* APP TOP BAR - like Deriv app */}
-        <div className="bg-white px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2 shrink-0 border-b border-black/5 z-20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-[#FF444F] text-white font-black flex items-center justify-center text-lg shadow-sm">K</div><div><p className="font-black text-[16px] leading-none tracking-tight">KIRIMI <span className="text-[#FF444F]">TRADERS</span></p><p className="text-[10px] text-slate-400 font-semibold mt-0.5">{title} • {isLive ? "● LIVE" : "○ CONNECTING"}</p></div></div>
-            <button onClick={() => setScreen("auth")} className="bg-[#FF444F] text-white px-4 py-2 rounded-full text-xs font-bold active:scale-95">Log In</button>
-          </div>
-          <div className="flex items-center justify-between mt-3">
-            <div className="flex bg-[#F2F3F5] rounded-full p-1 w-[170px]"><button onClick={() => setAccountType("DEMO")} className={`flex-1 py-1.5 rounded-full text-[11px] font-bold ${accountType==="DEMO" ? "bg-white shadow" : "text-slate-500"}`}>DEMO</button><button onClick={() => { setAccountType("REAL"); if (!isAuthorized) alert("Login with Deriv for REAL."); }} className={`flex-1 py-1.5 rounded-full text-[11px] font-bold ${accountType==="REAL" ? "bg-[#FF444F] text-white shadow" : "text-slate-500"}`}>REAL</button></div>
-            <div className="text-right"><p className="text-[10px] text-slate-400 font-semibold">Balance • {accountType}</p><p className="text-[16px] font-black leading-none">${showBalance.toFixed(2)}</p></div>
-          </div>
+    <div className="bg-[#F2F3F5] text-[#222] w-full flex flex-col" style={{ minHeight: "100dvh", height: "100dvh", width: "100vw", maxWidth: "100vw", overflow: "hidden" }}>
+      <style>{`html,body{margin:0 !important;padding:0 !important;background:#F2F3F5 !important;width:100vw !important;max-width:100vw !important;overflow-x:hidden !important;} *,*::before,*::after{box-sizing:border-box !important;max-width:100vw !important;}`}</style>
+      <div className="bg-white px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2 shrink-0 border-b border-black/5 z-20 w-full">
+        <div className="flex items-center justify-between w-full">
+          <div className="flex items-center gap-2"><div className="w-9 h-9 rounded-xl bg-[#FF444F] text-white font-black flex items-center justify-center text-lg shrink-0">K</div><div><p className="font-black text-[16px] leading-none tracking-tight">KIRIMI <span className="text-[#FF444F]">TRADERS</span></p><p className="text-[10px] text-slate-400 font-semibold mt-0.5">{title} • {isLive ? "● LIVE" : "○ CONNECTING"}</p></div></div>
+          <button onClick={() => setScreen("auth")} className="bg-[#FF444F] text-white px-4 py-2 rounded-full text-xs font-bold active:scale-95 shrink-0">Log In</button>
         </div>
-        {/* APP CONTENT - scrolls inside app, not page */}
-        <div className="flex-1 overflow-y-auto px-3 pt-3 pb-3" style={{ WebkitOverflowScrolling: "touch" }}>{children}</div>
-        {/* APP BOTTOM NAV - like Deriv / WhatsApp */}
-        <div className="bg-white border-t border-black/10 shrink-0 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 px-1 z-20">
-          <div className="flex justify-around">
-            {[["hub","Home","🏠"],["builder","Builder","🧩"],["manual","Trade","📈"],["speedbot","Speed","⚡"],["auth","Account","👤"]].map(([s,l,ic]:any) => (
-              <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl min-w-[60px] active:scale-95 ${screen===s ? "text-[#FF444F] bg-red-50" : "text-slate-400"}`}><span className="text-[20px] leading-none">{ic}</span><span className="text-[10px] font-bold">{l}</span>{screen===s && <span className="w-1 h-1 rounded-full bg-[#FF444F]"></span>}</button>
-            ))}
-          </div>
+        <div className="flex items-center justify-between mt-3 w-full">
+          <div className="flex bg-[#F2F3F5] rounded-full p-1 w-[170px]"><button onClick={() => setAccountType("DEMO")} className={`flex-1 py-1.5 rounded-full text-[11px] font-bold ${accountType==="DEMO" ? "bg-white shadow" : "text-slate-500"}`}>DEMO</button><button onClick={() => { setAccountType("REAL"); if (!isAuthorized) alert("Login with Deriv for REAL."); }} className={`flex-1 py-1.5 rounded-full text-[11px] font-bold ${accountType==="REAL" ? "bg-[#FF444F] text-white shadow" : "text-slate-500"}`}>REAL</button></div>
+          <div className="text-right"><p className="text-[10px] text-slate-400 font-semibold">Balance • {accountType}</p><p className="text-[16px] font-black leading-none">${showBalance.toFixed(2)}</p></div>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 pt-3 pb-3 w-full" style={{ WebkitOverflowScrolling: "touch" }}>{children}</div>
+      <div className="bg-white border-t border-black/10 shrink-0 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 px-1 z-20 w-full">
+        <div className="flex justify-around w-full">
+          {[["hub","Home","🏠"],["builder","Builder","🧩"],["manual","Trade","📈"],["speedbot","Speed","⚡"],["auth","Account","👤"]].map(([s,l,ic]:any) => (
+            <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl min-w-[60px] active:scale-95 ${screen===s ? "text-[#FF444F] bg-red-50" : "text-slate-400"}`}><span className="text-[20px] leading-none">{ic}</span><span className="text-[10px] font-bold">{l}</span>{screen===s && <span className="w-1 h-1 rounded-full bg-[#FF444F]"></span>}</button>
+          ))}
         </div>
       </div>
     </div>
   );
-  const Card = ({ children }: any) => <div className="bg-white rounded-[20px] p-4 border border-black/5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">{children}</div>;
+  const Card = ({ children }: any) => <div className="bg-white rounded-[20px] p-4 border border-black/5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] w-full">{children}</div>;
   const ChartCard = () => {
     const min = Math.min(...priceHist); const max = Math.max(...priceHist); const range = max - min || 1;
     const points = priceHist.map((p,i) => `${(i/(priceHist.length-1))*300},${60-((p-min)/range)*50}`).join(" ");
@@ -221,7 +216,7 @@ export default function App() {
       <div className="mt-3"><ChartCard /></div>
       <div className="mt-3"><DigitCard /></div>
       <h2 className="text-[15px] font-bold mt-4 mb-2 px-1">Tools</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 w-full">
         <Tool icon="🧩" title="Bot Builder" desc="Load XML bot, Quick strategy" go="builder" />
         <Tool icon="📈" title="Manual Trader" desc="Place single contracts" go="manual" />
         <Tool icon="⚡" title="Speedbot" desc="Fast auto trading" go="speedbot" />
@@ -234,13 +229,13 @@ export default function App() {
   if (screen === "builder") return (
     <AppShell title="Bot Builder">
       <Card>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full">
           <label className="flex-1 bg-[#FF444F] text-white py-3.5 rounded-full font-bold text-center text-sm cursor-pointer active:scale-95">📁 Load XML Bot<input type="file" accept=".xml,.txt" onChange={loadXmlFile} className="hidden" /></label>
           <button onClick={() => { if (!botXml) return alert("Load an XML bot first"); const b = new Blob([botXml], { type: "text/xml" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = botName; a.click(); }} className="flex-1 bg-[#F2F3F5] py-3.5 rounded-full font-bold text-sm active:scale-95">💾 Save XML</button>
         </div>
         <p className="text-xs font-bold mt-2 text-slate-600">Loaded: {botName}</p>
         <button className="w-full bg-[#FF444F] text-white py-3 rounded-full font-bold mt-3 text-sm">Quick strategy</button>
-        <div className="bg-[#0F4C6B] text-white rounded-[20px] p-4 mt-3">
+        <div className="bg-[#0F4C6B] text-white rounded-[20px] p-4 mt-3 w-full">
           <p className="font-bold text-sm">1. Trade parameters</p>
           <div className="flex flex-wrap gap-2 mt-3 text-black text-xs">
             <span className="bg-white rounded-full px-3 py-2.5">Market: <select value={botMarket} onChange={(e) => setBotMarket(e.target.value)} className="bg-transparent font-bold outline-none"><option>R_10</option><option>R_25</option><option>R_50</option><option>R_75</option><option>R_100</option><option>1HZ100V</option></select></span>
@@ -253,13 +248,13 @@ export default function App() {
             <span className="bg-white rounded-full px-3 py-2.5">Prediction: <input value={botPrediction} onChange={(e) => setBotPrediction(e.target.value)} type="number" className="w-10 bg-transparent font-bold outline-none text-center" /></span>
           </div>
         </div>
-        <div className="bg-[#0F4C6B] text-white rounded-[20px] p-4 mt-3">
+        <div className="bg-[#0F4C6B] text-white rounded-[20px] p-4 mt-3 w-full">
           <p className="font-bold text-sm">2. Purchase conditions</p>
           <p className="text-xs mt-2 leading-relaxed">Purchase <b>{botContract} {botPrediction}</b> on {botMarket} • {isLive ? "LIVE" : "DEMO"} ${displayPrice.toFixed(2)}</p>
           <p className="text-xs mt-1 opacity-80">Profit ${botProfit2.toFixed(2)} • Trades {botTrades} • {botRunning ? "RUNNING" : "STOPPED"}</p>
         </div>
         <div className="space-y-1.5 mt-3">{botLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-[#F2F3F5] p-3 rounded-2xl">{l}</p>)}</div>
-        <div className="flex gap-2 mt-3">
+        <div className="flex gap-2 mt-3 w-full">
           <button onClick={() => { if (accountType==="REAL" && !isAuthorized) return alert("Login with Deriv for REAL."); setBotRunning(!botRunning); }} className={`flex-1 py-4 rounded-full font-bold text-white text-sm active:scale-95 ${botRunning ? "bg-red-600" : "bg-[#00A86B]"}`}>{botRunning ? "■ STOP BOT" : `▶ Run • $${botStake} ${botContract} ${botPrediction}`}</button>
           <button onClick={() => { setBotRunning(false); setBotProfit2(0); setBotTrades(0); setBotLog([]); }} className="px-5 py-4 rounded-full font-bold bg-[#F2F3F5] text-sm active:scale-95">Reset</button>
         </div>
@@ -291,49 +286,4 @@ export default function App() {
       <ChartCard />
       <div className="mt-3"><Card>
         <p className="text-sm text-slate-500">Balance ${showBalance.toFixed(2)} • Profit <span className={profit>=0 ? "text-emerald-600 font-bold" : "text-red-500 font-bold"}>${profit.toFixed(2)}</span></p>
-        {result && <p className={`text-center font-bold mt-2 p-3 rounded-2xl text-sm ${result.startsWith("WIN") ? "bg-emerald-50 text-emerald-700" : result.startsWith("Placing") ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-600"}`}>{result}</p>}
-        <p className="text-sm font-bold mt-4">Trade Type</p>
-        <div className="grid grid-cols-2 gap-2 mt-2">{[["DIGITS","Digits"],["RISEFALL","Rise / Fall"],["OVERUNDER","Over / Under"],["EVENODD","Even / Odd"]].map(([t,l]:any) => <button key={t} onClick={() => setTradeType(t)} className={`py-3.5 rounded-full font-bold text-xs active:scale-95 ${tradeType===t ? "bg-[#0F4C6B] text-white" : "bg-[#F2F3F5]"}`}>{l}</button>)}</div>
-        <p className="text-sm font-bold mt-4">Stake</p>
-        <div className="flex items-center gap-2 mt-2"><button onClick={() => changeStake(-1)} className="w-12 h-12 rounded-full bg-[#F2F3F5] text-2xl font-black shrink-0 active:scale-90">−</button><div className="flex-1 bg-[#F2F3F5] rounded-full py-3.5 text-center"><p className="text-[20px] font-black leading-none">${stake.toFixed(2)}</p></div><button onClick={() => changeStake(1)} className="w-12 h-12 rounded-full bg-[#FF444F] text-white text-2xl font-black shrink-0 active:scale-90">+</button></div>
-        <div className="flex flex-wrap gap-1.5 mt-2">{[0.35,1,2,5,10,50].map((s) => <button key={s} onClick={() => setStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs active:scale-95 ${stake===s ? "bg-black text-white" : "bg-[#F2F3F5]"}`}>${s}</button>)}</div>
-        <div className="flex gap-2 mt-3 items-center"><p className="text-xs text-slate-500 flex-1">Duration:</p>{[5,10].map((d) => <button key={d} onClick={() => setDuration(d)} className={`px-4 py-2 rounded-full text-xs font-bold ${duration===d ? "bg-black text-white" : "bg-[#F2F3F5]"}`}>{d} ticks</button>)}</div>
-        <div className="grid grid-cols-2 gap-2 mt-3">
-          {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="bg-[#00A86B] text-white py-4 rounded-full font-bold text-sm active:scale-95">MATCHES {digit}</button><button onClick={() => buy("Differs")} className="bg-[#FF444F] text-white py-4 rounded-full font-bold text-sm active:scale-95">DIFFERS {digit}</button></>}
-          {tradeType === "RISEFALL" && <><button onClick={() => buy("Rise")} className="bg-[#00A86B] text-white py-4 rounded-full font-bold text-sm active:scale-95">↑ RISE</button><button onClick={() => buy("Fall")} className="bg-[#FF444F] text-white py-4 rounded-full font-bold text-sm active:scale-95">↓ FALL</button></>}
-          {tradeType === "OVERUNDER" && <><button onClick={() => buy("Over")} className="bg-[#00A86B] text-white py-4 rounded-full font-bold text-sm active:scale-95">OVER {digit}</button><button onClick={() => buy("Under")} className="bg-[#FF444F] text-white py-4 rounded-full font-bold text-sm active:scale-95">UNDER {digit}</button></>}
-          {tradeType === "EVENODD" && <><button onClick={() => buy("Even")} className="bg-[#00A86B] text-white py-4 rounded-full font-bold text-sm active:scale-95">EVEN</button><button onClick={() => buy("Odd")} className="bg-[#FF444F] text-white py-4 rounded-full font-bold text-sm active:scale-95">ODD</button></>}
-        </div>
-      </Card></div>
-      <div className="mt-3"><DigitCard /></div>
-    </AppShell>
-  );
-
-  if (screen === "speedbot") return (
-    <AppShell title="Speedbot">
-      <Card>
-        <p className="text-xs font-bold text-slate-500">PROFIT • DEMO ONLY</p>
-        <p className={`text-[34px] font-black mt-1 ${speedProfit>=0 ? "text-emerald-600" : "text-red-500"}`}>{speedProfit>=0 ? "+" : ""}${speedProfit.toFixed(2)}</p>
-        <p className="text-sm text-slate-500">Trades {speedTrades} • Wins {speedWins}</p>
-        <div className="flex gap-2 mt-3"><button onClick={() => { if (accountType==="REAL") return alert("SpeedBot DEMO only."); setSpeedRunning(!speedRunning); }} className={`flex-1 py-4 rounded-full font-bold text-white text-sm active:scale-95 ${speedRunning ? "bg-red-600" : "bg-[#7C3AED]"}`}>{speedRunning ? "■ STOP" : `▶ START • $${speedStake.toFixed(2)}`}</button><button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-5 py-4 rounded-full font-bold bg-[#F2F3F5] text-sm active:scale-95">Reset</button></div>
-        <div className="flex items-center gap-2 mt-3"><button onClick={() => changeSpeedStake(-1)} className="w-12 h-12 rounded-full bg-[#F2F3F5] text-2xl font-black shrink-0 active:scale-90">−</button><div className="flex-1 bg-[#F2F3F5] rounded-full py-3.5 text-center"><p className="text-[20px] font-black leading-none">${speedStake.toFixed(2)}</p></div><button onClick={() => changeSpeedStake(1)} className="w-12 h-12 rounded-full bg-[#7C3AED] text-white text-2xl font-black shrink-0 active:scale-90">+</button></div>
-        <div className="flex gap-2 mt-3"><button onClick={() => setSpeedMode("SUPER")} className={`flex-1 py-3 rounded-full font-bold text-xs ${speedMode==="SUPER" ? "bg-[#7C3AED] text-white" : "bg-[#F2F3F5]"}`}>SUPER • 5/sec</button><button onClick={() => setSpeedMode("TURBO")} className={`flex-1 py-3 rounded-full font-bold text-xs ${speedMode==="TURBO" ? "bg-[#D946EF] text-white" : "bg-[#F2F3F5]"}`}>TURBO • 10/sec</button></div>
-      </Card>
-      <div className="space-y-2 mt-3">{speedLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-white p-3 rounded-2xl border border-black/5">{l}</p>)}</div>
-      <div className="mt-3"><DigitCard /></div>
-      <div className="mt-3"><ChartCard /></div>
-    </AppShell>
-  );
-
-  return (
-    <AppShell title="Free Bots">
-      <ChartCard />
-      <div className="mt-3"><Card>
-        <p className="text-sm text-slate-500">Balance ${showBalance.toFixed(2)} • Bot Profit ${botProfit.toFixed(2)}</p>
-        <div className="flex items-center gap-2 mt-3"><button onClick={() => changeStake(-1)} className="w-12 h-12 rounded-full bg-[#F2F3F5] text-2xl font-black shrink-0 active:scale-90">−</button><div className="flex-1 bg-[#F2F3F5] rounded-full py-3.5 text-center"><p className="text-[20px] font-black leading-none">${stake.toFixed(2)}</p></div><button onClick={() => changeStake(1)} className="w-12 h-12 rounded-full bg-[#FF444F] text-white text-2xl font-black shrink-0 active:scale-90">+</button></div>
-        <button onClick={() => setRunning(!running)} className={`w-full py-4 rounded-full font-bold mt-3 text-white text-sm active:scale-95 ${running ? "bg-red-600" : "bg-[#00A86B]"}`}>{running ? "■ STOP BOT" : `▶ START BOT • $${stake.toFixed(2)}`}</button>
-      </Card></div>
-      <div className="mt-3"><DigitCard /></div>
-    </AppShell>
-  );
-}
+        {result && <p className={`text-center font-bold mt-2 p-3 rounded-2xl text-sm ${result.startsWith("WIN") ? "bg-emerald-50 text-emerald-700" : result.startsWith("Placing") ? "bg-amber-50 text-amber-700" : "bg-red-
