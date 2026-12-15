@@ -47,6 +47,7 @@ export default function App() {
   const wsDeriv = useRef<any>(null);
 
   const displayPrice = realPrice !== null && isAuthorized ? realPrice : price;
+  // FIXED: typing now just saves text, doesn't fight with parse
   const setCustomStake = (v: string) => { setStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setStake(n); };
   const setCustomSpeedStake = (v: string) => { setSpeedStakeInput(v); const n = parseFloat(v); if (!isNaN(n) && n > 0) setSpeedStake(n); };
   const pickStake = (s: number) => { setStake(s); setStakeInput(String(s)); };
@@ -153,13 +154,14 @@ export default function App() {
     );
   };
 
+  // FIXED PAGE: forces scroll, no overflow-hidden lock
   const Page = ({ children }: any) => (
-    <div className="bg-[#070B14] text-white w-full max-w-full overflow-x-hidden box-border" style={{ minHeight: "100vh", touchAction: "pan-y" }}>
-      <div className="w-full max-w-full mx-auto px-3 pb-[170px] box-border overflow-x-hidden">{children}</div>
+    <div className="bg-[#070B14] text-white w-full max-w-full box-border" style={{ minHeight: "100vh", overflowY: "auto", overflowX: "hidden", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
+      <style>{`html,body{overflow-y:auto !important;height:auto !important;}`}</style>
+      <div className="w-full max-w-full mx-auto px-3 pb-[180px] box-border">{children}</div>
     </div>
   );
 
-  // LOGIN / SIGNUP BAR - NEW - always visible on every page
   const LoginBar = () => (
     <div className="w-full box-border mt-3">
       {isAuthorized || user ? (
@@ -183,7 +185,7 @@ export default function App() {
   );
 
   const AccountBar = () => (
-    <div className="py-3 w-full max-w-full box-border overflow-x-hidden">
+    <div className="py-3 w-full max-w-full box-border">
       <div className="flex items-center gap-2 w-full">
         <div className="w-9 h-9 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center shrink-0">K</div>
         <div className="min-w-0 flex-1"><p className="font-bold text-[15px] leading-tight truncate">KIRIMI TRADERS</p><p className="text-[11px] text-slate-400 truncate">{derivLogin || user?.email || "Demo • Real • Deriv"}</p></div>
@@ -206,7 +208,7 @@ export default function App() {
   );
 
   const BottomNav = () => (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0B101F] border-t border-white/10 w-full overflow-x-hidden">
+    <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0B101F] border-t border-white/10 w-full">
       <div className="w-full max-w-full mx-auto flex justify-around py-2 px-1 box-border">
         {[["dashboard","Home","🏠"],["manual","Manual","📈"],["bot","Bot","🤖"],["speedbot","Speed","⚡"],["auth","Login","👤"]].map(([s,label,icon]:any) => (
           <button key={s} onClick={() => setScreen(s)} className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold min-w-0 ${screen===s ? "text-amber-400 bg-amber-400/10" : "text-slate-400"}`}><span className="text-lg">{icon}</span>{label}</button>
@@ -228,12 +230,13 @@ export default function App() {
     </div>
   );
 
+  // FIXED: type="text" not number — typing now works on mobile
   const StakeBox = () => (
     <div className="bg-white/5 border border-white/10 rounded-3xl p-4 w-full box-border">
       <p className="text-sm font-bold">Stake — Type any amount you want</p>
       <div className="flex items-center gap-2 mt-3 w-full">
         <span className="text-2xl font-bold text-amber-400 shrink-0">$</span>
-        <input value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} inputMode="decimal" type="number" step="0.01" min="0.35" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+        <input value={stakeInput} onChange={(e) => setCustomStake(e.target.value)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 2.50" className="flex-1 min-w-0 bg-black/40 border-2 border-amber-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">You typed: <b className="text-white">${stake.toFixed(2)}</b> • Win = +${(stake*0.85).toFixed(2)} • Loss = -${stake.toFixed(2)} • Min $0.35</p>
       <p className="text-xs text-slate-400 mt-2">Quick pick:</p>
@@ -245,7 +248,7 @@ export default function App() {
       <p className="text-sm font-bold mb-2">Stake — Type any amount</p>
       <div className="flex items-center gap-2 w-full">
         <span className="text-2xl font-bold text-violet-400 shrink-0">$</span>
-        <input value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} inputMode="decimal" type="number" step="0.01" min="0.35" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
+        <input value={speedStakeInput} onChange={(e) => setCustomSpeedStake(e.target.value)} inputMode="decimal" type="text" autoComplete="off" autoCorrect="off" placeholder="Type stake e.g. 3.50" className="flex-1 min-w-0 bg-black/40 border-2 border-violet-400/50 rounded-2xl px-4 py-3.5 text-2xl font-bold text-white outline-none w-full" />
       </div>
       <p className="text-[11px] text-slate-400 mt-1.5">SpeedBot stake: <b className="text-white">${speedStake.toFixed(2)}</b> • Win = +${(speedStake*0.85).toFixed(2)}</p>
       <div className="flex flex-wrap gap-2 mt-2">{[0.35, 0.5, 1, 2, 5, 10].map((s) => <button key={s} onClick={() => pickSpeedStake(s)} className={`flex-1 min-w-[52px] py-2.5 rounded-full font-bold text-xs ${speedStake===s ? "bg-white text-black" : "bg-white/10"}`}>${s}</button>)}</div>
@@ -286,13 +289,13 @@ export default function App() {
       {isAuthorized && <p className="text-xs text-emerald-400 font-bold mt-2 text-center">Logged in Deriv: {derivLogin}</p>}
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
         <p className="text-sm font-bold">Or connect with API Token (Real)</p>
-        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} type="text" placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={loginWithToken} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Connect with Token</button>
         {connectMsg && <p className="text-xs font-bold text-amber-300 text-center">{connectMsg}</p>}
       </div>
       <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3 w-full box-border">
         <p className="text-sm font-bold">Demo Account — Email + Password</p>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={email} onChange={(e) => setEmail(e.target.value)} type="text" placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
         <button onClick={login} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold">Log In</button>
         <button onClick={signup} className="w-full bg-white py-4 rounded-2xl font-bold text-sm text-black">Sign Up — Create Demo Account</button>
@@ -320,7 +323,7 @@ export default function App() {
       <Chart />
       {tradeHistory.length > 0 && <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 w-full box-border"><p className="font-bold text-sm">Trade History</p>{tradeHistory.slice(0,5).map((t: any, i: number) => <p key={i} className="text-xs text-slate-300 mt-1">#{t.id} • {t.shortcode} • ${t.price}</p>)}</div>}
       <button onClick={() => { logout(); setScreen("auth"); }} className="w-full bg-white/5 py-3 rounded-2xl text-sm font-semibold mt-3 text-slate-300">Log Out → Go to Login / Sign Up</button>
-      {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10 box-border"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
+      {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10 box-border"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="text" inputMode="decimal" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} type="text" inputMode="tel" placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
       <BottomNav />
     </Page>
   );
