@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { buildFaviconUri } from '@/lib/build-favicon-uri';
 import { getLogoSrc } from '@/lib/get-logo-src';
 import { inter, FONT_CLASS_MAP } from '@/lib/fonts';
-import { TemplateLayout } from '@/components/custom/template-layout';
 import { LogoSrcProvider } from '@/components/custom/logo-src-provider';
 import '@/app/globals.css';
 import './globals.css';
@@ -31,14 +30,14 @@ const fontClass =
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const logoSrc = getLogoSrc();
   return (
-    <html lang="en" className="h-full lg:h-auto" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body
-        className={`${fontClass} bg-background flex min-h-dvh flex-col overflow-y-auto max-lg:min-h-dvh lg:block lg:h-auto lg:min-h-screen lg:overflow-x-hidden lg:overflow-y-auto`}
-        style={{ touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
+        className={`${fontClass} bg-background w-full max-w-[100vw] overflow-x-hidden`}
+        style={{ margin: 0, padding: 0, touchAction: 'pan-y', overscrollBehaviorY: 'contain', boxSizing: 'border-box' }}
       >
-        <TemplateLayout>
+        <div style={{ width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box' }}>
           <LogoSrcProvider logoSrc={logoSrc}>{children}</LogoSrcProvider>
-        </TemplateLayout>
+        </div>
       </body>
     </html>
   );
