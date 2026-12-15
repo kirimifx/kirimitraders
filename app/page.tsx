@@ -242,4 +242,132 @@ export default function App() {
 
   const TradeButtons = () => (
     <div className="grid grid-cols-2 gap-2 mt-3">
-      {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">MATCHES {digit} • ${stake}</button><button onClick={() => buy("Differs
+      {tradeType === "DIGITS" && <><button onClick={() => buy("Matches")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">MATCHES {digit} • ${stake}</button><button onClick={() => buy("Differs")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">DIFFERS {digit} • ${stake}</button></>}
+      {tradeType === "RISEFALL" && <><button onClick={() => buy("Rise")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">↑ RISE • ${stake}</button><button onClick={() => buy("Fall")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">↓ FALL • ${stake}</button></>}
+      {tradeType === "OVERUNDER" && <><button onClick={() => buy("Over")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">OVER {digit} • ${stake}</button><button onClick={() => buy("Under")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">UNDER {digit} • ${stake}</button></>}
+      {tradeType === "EVENODD" && <><button onClick={() => buy("Even")} className="bg-emerald-500 py-4 rounded-2xl font-bold text-sm">EVEN • ${stake}</button><button onClick={() => buy("Odd")} className="bg-red-500 py-4 rounded-2xl font-bold text-sm">ODD • ${stake}</button></>}
+    </div>
+  );
+
+  if (screen === "home") return (
+    <Page>
+      <AccountBar />
+      <h1 className="text-[32px] leading-[1.05] font-bold mt-1">Trade Smart.<br /><span className="text-amber-400">Trade With Kirimi.</span></h1>
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-4">
+        <p className="text-xs text-slate-400 font-bold">{symbol} • {isAuthorized ? "REAL LIVE" : "DEMO"}</p>
+        <p className="text-4xl font-bold mt-1">${displayPrice.toFixed(2)}</p>
+        <Chart />
+        <div className="mt-3"><DigitGrid /></div>
+      </div>
+      <button onClick={() => setScreen("manual")} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold mt-4">Go to Manual Trading →</button>
+      <BottomNav />
+    </Page>
+  );
+
+  if (screen === "auth") return (
+    <Page>
+      <AccountBar />
+      <h2 className="text-2xl font-bold mt-1">Login</h2>
+      <button onClick={handleDerivLogin} className="w-full bg-[#FF444F] py-4 rounded-2xl font-bold mt-4">Login with Deriv → Real</button>
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3">
+        <input value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="Paste Deriv API Token" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <button onClick={loginWithToken} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Connect with Token</button>
+        {connectMsg && <p className="text-xs font-bold text-amber-300 text-center">{connectMsg}</p>}
+      </div>
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3 space-y-3">
+        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (Demo)" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <input value={pass} onChange={(e) => setPass(e.target.value)} type="password" placeholder="Password" className="bg-black/30 border border-white/10 rounded-2xl p-4 w-full outline-none" />
+        <button onClick={login} className="w-full bg-amber-400 text-black py-4 rounded-2xl font-bold">Log In Demo</button>
+        <button onClick={signup} className="w-full bg-white/10 py-4 rounded-2xl font-semibold text-sm">Create Demo Account</button>
+      </div>
+      <BottomNav />
+    </Page>
+  );
+
+  if (screen === "dashboard") return (
+    <Page>
+      <AccountBar />
+      <div className="bg-gradient-to-br from-slate-800 to-black border border-white/10 rounded-3xl p-4">
+        <p className="text-[11px] tracking-widest text-slate-400 font-bold">{accountType} BALANCE</p>
+        <p className="text-[40px] leading-none font-bold mt-1">${showBalance.toFixed(2)}</p>
+        <p className="text-sm text-emerald-400 font-semibold mt-1">Today +${profit.toFixed(2)} • SpeedBot +${speedProfit.toFixed(2)}</p>
+        <div className="grid grid-cols-3 gap-2 mt-3"><button onClick={() => setModal("deposit")} className="bg-amber-400 text-black py-3 rounded-full font-bold text-sm">Deposit</button><button onClick={() => setModal("withdraw")} className="bg-white/10 py-3 rounded-full font-semibold text-sm">Withdraw</button><button onClick={() => setModal("deposit")} className="bg-white/10 py-3 rounded-full font-semibold text-sm">Transfer</button></div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mt-3">
+        <button onClick={() => setScreen("manual")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">📈</span><p className="font-bold mt-1">Manual</p><p className="text-xs text-slate-400">Type stake + Chart</p></button>
+        <button onClick={() => setScreen("bot")} className="bg-white/5 border border-white/10 rounded-3xl p-4 text-left"><span className="text-2xl">🤖</span><p className="font-bold mt-1">Bot</p><p className="text-xs text-slate-400">Auto • 1 / 3s</p></button>
+      </div>
+      <button onClick={() => setScreen("speedbot")} className="w-full bg-violet-500 rounded-3xl p-4 text-left mt-2 flex justify-between items-center"><div><p className="font-bold">⚡ Super SpeedBot</p><p className="text-xs opacity-80">Profit ${speedProfit.toFixed(2)} • {speedRunning ? "Running" : "Stopped"}</p></div><span>→</span></button>
+      <div className="mt-3"><DigitGrid /></div>
+      <Chart />
+      {modal && <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 p-4"><div className="bg-[#12182E] w-full max-w-[480px] rounded-3xl p-5 border border-white/10"><h3 className="text-xl font-bold capitalize">{modal} — {accountType}</h3>{accountType === "REAL" ? <p className="text-sm mt-2 text-slate-300">Real: Deriv App → Cashier → {modal} via M-Pesa.</p> : <><input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" placeholder="Amount USD" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-4 w-full outline-none" /><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa Number" className="bg-white/5 border border-white/10 rounded-xl p-4 mt-3 w-full outline-none" /><button onClick={modal === "deposit" ? doDeposit : doWithdraw} className="w-full bg-amber-400 text-black py-4 rounded-xl font-bold mt-4 capitalize">Confirm {modal}</button></>}<button onClick={() => setModal("")} className="w-full py-3 font-semibold mt-1 text-slate-300">Close</button></div></div>}
+      <BottomNav />
+    </Page>
+  );
+
+  if (screen === "manual") return (
+    <Page>
+      <AccountBar />
+      <h2 className="text-xl font-bold">Manual Trading</h2>
+      <p className="text-xs text-slate-400">Market: <b className="text-white">{symbol}</b> • Duration {duration} ticks</p>
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3">
+        <div className="flex justify-between"><p className="text-xs text-slate-400 font-bold">{symbol} • LIVE</p><p className="text-xs text-emerald-400 font-bold">Last digit {Math.floor(displayPrice) % 10}</p></div>
+        <p className="text-4xl font-bold mt-1">${displayPrice.toFixed(2)}</p>
+        <Chart />
+        <p className="text-sm text-slate-400 mt-2">Balance ${showBalance.toFixed(2)} • Profit <span className={profit>=0 ? "text-emerald-400" : "text-red-400"}>${profit.toFixed(2)}</span></p>
+        {result && <p className={`text-center font-bold mt-2 p-3 rounded-xl text-sm ${result.startsWith("WIN") ? "bg-emerald-500/15 text-emerald-300" : result.startsWith("Placing") ? "bg-amber-500/15 text-amber-300" : "bg-red-500/15 text-red-300"}`}>{result}</p>}
+      </div>
+      <p className="text-sm font-bold mt-4 mb-2">1 • Trade Type</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[["DIGITS","Digits"],["RISEFALL","Rise / Fall"],["OVERUNDER","Over / Under"],["EVENODD","Even / Odd"]].map(([t,label]:any) => (
+          <button key={t} onClick={() => setTradeType(t)} className={`py-3.5 rounded-2xl font-bold text-sm ${tradeType===t ? "bg-amber-400 text-black" : "bg-white/10"}`}>{label}</button>
+        ))}
+      </div>
+      <p className="text-sm font-bold mt-4 mb-2">2 • Digit %</p>
+      <DigitGrid />
+      <p className="text-sm font-bold mt-4 mb-2">3 • Stake — Type Your Own</p>
+      <StakeBox />
+      <div className="flex gap-2 mt-3"><p className="text-xs text-slate-400 flex-1 pt-2">Duration:</p>{[5,10].map((d) => <button key={d} onClick={() => setDuration(d)} className={`px-4 py-2 rounded-full text-xs font-bold ${duration===d ? "bg-white text-black" : "bg-white/10"}`}>{d} ticks</button>)}</div>
+      <TradeButtons />
+      <p className="text-center text-[11px] text-slate-500 mt-2">{accountType} • {symbol} • {duration} ticks • Stake ${stake.toFixed(2)}</p>
+      <BottomNav />
+    </Page>
+  );
+
+  if (screen === "speedbot") return (
+    <Page>
+      <AccountBar />
+      <h2 className="text-xl font-bold">Super SpeedBot</h2><p className="text-xs text-slate-400">DEMO only • Market {symbol}</p>
+      <div className="bg-violet-500/15 border border-violet-400/20 rounded-3xl p-4 mt-3">
+        <p className="text-xs text-slate-300 font-bold">PROFIT</p>
+        <p className={`text-4xl font-bold mt-1 ${speedProfit>=0 ? "text-emerald-400" : "text-red-400"}`}>{speedProfit>=0 ? "+" : ""}${speedProfit.toFixed(2)}</p>
+        <p className="text-sm text-slate-300 mt-1">Trades {speedTrades} • Wins {speedWins}</p>
+        <Chart />
+      </div>
+      <p className="text-sm font-bold mt-4 mb-2">Speed</p>
+      <div className="grid grid-cols-2 gap-2"><button onClick={() => setSpeedMode("SUPER")} className={`py-3.5 rounded-2xl font-bold text-sm ${speedMode==="SUPER" ? "bg-violet-500 text-white" : "bg-white/10"}`}>SUPER • 5/sec</button><button onClick={() => setSpeedMode("TURBO")} className={`py-3.5 rounded-2xl font-bold text-sm ${speedMode==="TURBO" ? "bg-fuchsia-500 text-white" : "bg-white/10"}`}>TURBO • 10/sec</button></div>
+      <p className="text-sm font-bold mt-4 mb-2">Avoid Green Digit</p>
+      <DigitGrid />
+      <div className="mt-4"><SpeedStakeBox /></div>
+      <div className="flex gap-2 mt-4"><button onClick={() => { if (accountType==="REAL") return alert("SpeedBot DEMO only. Tap DEMO."); setSpeedRunning(!speedRunning); }} className={`flex-1 py-4 rounded-2xl font-bold ${speedRunning ? "bg-red-600" : "bg-violet-500"}`}>{speedRunning ? "■ STOP" : `▶ START • $${speedStake.toFixed(2)}`}</button><button onClick={() => { setSpeedRunning(false); setSpeedProfit(0); setSpeedTrades(0); setSpeedWins(0); setSpeedLog([]); }} className="px-5 py-4 rounded-2xl font-semibold bg-white/10 text-sm">Reset</button></div>
+      <div className="space-y-2 mt-4">{speedLog.map((l,i) => <p key={i} className="text-xs font-semibold bg-white/5 p-3 rounded-xl">{l}</p>)}</div>
+      <BottomNav />
+    </Page>
+  );
+
+  return (
+    <Page>
+      <AccountBar />
+      <h2 className="text-xl font-bold">Bot Trading</h2><p className="text-xs text-slate-400">Market {symbol} • DEMO</p>
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-4 mt-3">
+        <p className="text-4xl font-bold">${displayPrice.toFixed(2)}</p>
+        <Chart />
+        <p className="text-sm text-slate-400 mt-2">Balance ${showBalance.toFixed(2)} • Bot Profit ${botProfit.toFixed(2)}</p>
+      </div>
+      <div className="mt-4"><StakeBox /></div>
+      <button onClick={() => setRunning(!running)} className={`w-full py-4 rounded-2xl font-bold mt-3 ${running ? "bg-red-600" : "bg-emerald-500"}`}>{running ? "■ STOP BOT" : `▶ START BOT • $${stake.toFixed(2)}`}</button>
+      <div className="mt-4"><DigitGrid /></div>
+      <BottomNav />
+    </Page>
+  );
+}
