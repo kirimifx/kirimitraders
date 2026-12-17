@@ -14,18 +14,17 @@ const NAV = [
 ];
 const CONTRACTS = ["Differs", "Matches", "Over", "Under", "Even", "Odd"];
 
-// Decide if a sim tick wins for a given contract
 const simWin = (contract, last, pred) => {
   if (contract === "Differs") return last !== pred;
   if (contract === "Matches") return last === pred;
   if (contract === "Over") return last > pred;
   if (contract === "Under") return last < pred;
   if (contract === "Even") return last % 2 === 0;
-  return last % 2 !== 0; // Odd
+  return last % 2 !== 0;
 };
 
-const Card = ({ children, className = "" }) => (
-  <div className={`bg-white rounded-2xl p-4 border border-black/5 shadow-sm w-full min-w-0 ${className}`}>
+const Card = ({ children }) => (
+  <div className="bg-white rounded-2xl p-4 border border-black/5 shadow-sm w-full min-w-0">
     {children}
   </div>
 );
@@ -33,7 +32,7 @@ const Card = ({ children, className = "" }) => (
 const Pill = ({ active, onClick, children }) => (
   <button
     onClick={onClick}
-    className={`shrink-0 px-3 py-2 rounded-full text-xs font-bold active:scale-95 transition ${
+    className={`shrink-0 px-3 py-2 rounded-full text-xs font-bold active:scale-95 ${
       active ? "bg-[#0F4C6B] text-white" : "bg-[#F2F3F5] text-slate-600"
     }`}
   >
@@ -85,7 +84,7 @@ export default function App() {
   const [tradeResult, setTradeResult] = useState("");
   const [sessionPL, setSessionPL] = useState(0);
 
-  // simulated bots (builder, free bots, speed bot all use this engine)
+  // simulated bots
   const [simOn, setSimOn] = useState(false);
   const [simCfg, setSimCfg] = useState({ name: "Free Bot", contract: "Differs", pred: 5, stake: 1, ms: 3000 });
   const [simPL, setSimPL] = useState(0);
@@ -101,17 +100,16 @@ export default function App() {
   const [bPred, setBPred] = useState(5);
   const [bStake, setBStake] = useState(1);
 
-  // refs so async handlers always see the latest values
+  // refs: latest values for WebSocket and timers
   const wsRef = useRef(null);
   const symbolRef = useRef(symbol);
   const priceRef = useRef(price);
   const lastDigitRef = useRef(lastDigit);
-  const pendingBuy = useRef(null);
+  const pipRef = useRef(2);
   const isLive = connected && tickCount > 0;
 
-  // ---------- single price pipeline: every tick goes through here ----------
-  const pushTick = (q, digitFromQuote) => {
-    const ld = digitFromQuote;
+  // ---------- one place where every price enters ----------
+  const pushTick = (q, ld) => {
     setPrevPrice(priceRef.current);
     priceRef.current = q;
     lastDigitRef.current = ld;
@@ -144,15 +142,17 @@ export default function App() {
       ws.onmessage = (e) => {
         const d = JSON.parse(e.data);
         if (d.error) {
-          if (pendingBuy.current) pendingBuy.current = null;
           setNotice(d.error.message);
           setTradeResult("");
           return;
         }
         switch (d.msg_type) {
           case "tick": {
-            const q = Number(d.tick.quote);
-            const ld = parseInt(String(d.tick.quote).slice(-1), 10);
+            const { quote, pip_size } = d.tick;
+            if (pip_size !== undefined) pipRef.current = pip_size;
+            const q = Number(quote);
+            // toFixed keeps trailing zeros, so 2132.10 gives digit 0
+            const ld = parseInt(q.toFixed(pipRef.current).slice(-1), 10);
             pushTick(q, isNaN(ld) ? 0 : ld);
             setTickCount((c) => c + 1);
             break;
@@ -169,7 +169,6 @@ export default function App() {
             setDerivBalance(d.balance.balance);
             break;
           case "buy":
-            // Subscribe to the contract so we learn the result
             ws.send(JSON.stringify({
               proposal_open_contract: 1,
               contract_id: d.buy.contract_id,
@@ -205,10 +204,11 @@ export default function App() {
     };
   }, []);
 
-  // ---------- switch market: reset and resubscribe ----------
+  // ---------- switch market: clear old data, resubscribe ----------
   useEffect(() => {
     symbolRef.current = symbol;
     setHist([priceRef.current]);
+    setDigitCounts(Array(10).fill(0));
     setTickCount(0);
     const ws = wsRef.current;
     if (ws && ws.readyState === 1) {
@@ -217,12 +217,13 @@ export default function App() {
     }
   }, [symbol]);
 
-  // ---------- simulated price when not connected ----------
+  // ---------- simulated price while not connected ----------
   useEffect(() => {
     if (isLive) return;
     const id = setInterval(() => {
       const next = +(priceRef.current + (Math.random() - 0.48) * 1.2).toFixed(2);
-      pushTick(next, parseInt(String(next.toFixed(2)).slice(-1), 10));
+      const ld = parseInt(next.toFixed(2).slice(-1), 10);
+      pushTick(next, ld);
     }, 1000);
     return () => clearInterval(id);
   }, [isLive]);
@@ -247,6 +248,14 @@ export default function App() {
   }, [simOn, simCfg, accountType]);
 
   // ---------- helpers ----------
+  const resetSim = () => {
+    setSimOn(false);
+    setSimPL(0);
+    setSimTrades(0);
+    setSimWins(0);
+    setSimLog([]);
+  };
+
   const startSim = (cfg) => {
     setSimCfg(cfg);
     setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]);
@@ -281,7 +290,7 @@ export default function App() {
       return;
     }
 
-    // DEMO: resolve against the latest tick
+    // DEMO: resolved locally against the latest tick
     const last = lastDigitRef.current;
     let win = false;
     let label = "";
@@ -364,7 +373,7 @@ export default function App() {
   const maxPct = Math.max(...digitPct);
   const minPct = Math.min(...digitPct);
 
-  // ---------- views (plain functions, not components, so inputs keep focus) ----------
+  // ---------- layout ----------
   const shell = (title, body) => (
     <div className="h-[100dvh] w-full flex flex-col bg-[#F2F3F5] text-[#222] overflow-hidden">
       <header className="bg-white px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2 border-b border-black/5 shrink-0">
@@ -376,7 +385,7 @@ export default function App() {
                 KIRIMI <span className="text-[#FF444F]">TRADERS</span>
               </p>
               <p className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">
-                {title} • {isLive ? "● LIVE" : connected ? "◐ WAITING" : "○ OFFLINE"}
+                {title} • {isLive ? "● LIVE" : connected ? "◐ WAITING" : "○ SIMULATED"}
               </p>
             </div>
           </div>
@@ -417,7 +426,7 @@ export default function App() {
       <Card>
         <div className="flex justify-between text-xs font-bold">
           <span className="text-slate-500">{symbol}</span>
-          <span className={isLive ? "text-emerald-600" : "text-amber-600"}>{isLive ? "● LIVE" : "○ SIM"}</span>
+          <span className={isLive ? "text-emerald-600" : "text-amber-600"}>{isLive ? "● LIVE" : "○ SIMULATED"}</span>
         </div>
         <p className="text-[30px] font-black leading-none mt-1">${price.toFixed(2)}</p>
         <svg viewBox="0 0 300 70" className="w-full h-[80px] mt-2" preserveAspectRatio="none">
@@ -464,8 +473,11 @@ export default function App() {
 
   const simPanel = () => (
     <Card>
-      <p className="text-xs font-bold text-slate-500">{simCfg.name} • SIMULATION</p>
-      <p className={`text-[30px] font-black mt-1 ${simPL >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+      <p className="text-xs font-bold text-slate-500">{simCfg.name} • RANDOM SIMULATION</p>
+      <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-2">
+        Not a strategy. Outcomes are random, so profit here does not show that a bot works.
+      </p>
+      <p className={`text-[30px] font-black mt-2 ${simPL >= 0 ? "text-emerald-600" : "text-red-500"}`}>
         {simPL >= 0 ? "+" : ""}${simPL.toFixed(2)}
       </p>
       <p className="text-sm text-slate-500">
@@ -478,10 +490,9 @@ export default function App() {
         >
           {simOn ? "■ STOP" : "▶ RUN"}
         </button>
-        <button
-          onClick={() => { setSimOn(false); setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]); }}
-          className="px-5 py-3.5 rounded-full font-bold bg-[#F2F3F5] text-sm active:scale-95"
-        >Reset</button>
+        <button onClick={resetSim} className="px-5 py-3.5 rounded-full font-bold bg-[#F2F3F5] text-sm active:scale-95">
+          Reset
+        </button>
       </div>
       <div className="space-y-1.5 mt-3">
         {simLog.map((l, i) => (
@@ -553,12 +564,16 @@ export default function App() {
             </label>
           </div>
           <button
-            onClick={() => { setSimCfg({ name: `Builder • ${xmlName}`, contract: bContract, pred: bPred, stake: bStake, ms: 2000 }); setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]); setSimOn(true); }}
+            onClick={() => {
+              setSimCfg({ name: `Builder • ${xmlName}`, contract: bContract, pred: bPred, stake: bStake, ms: 2000 });
+              setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]);
+              setSimOn(true);
+            }}
             className="w-full bg-[#0F4C6B] text-white py-3 rounded-full font-bold mt-3 text-sm active:scale-95"
           >
             Run in simulation
           </button>
-          <p className="text-[11px] text-slate-400 mt-2">Loaded XML sets these fields. It does not execute the XML logic itself.</p>
+          <p className="text-[11px] text-slate-400 mt-2">Loaded XML only fills these fields. It does not run the XML logic.</p>
         </Card>
         {(simOn || simTrades > 0) && simPanel()}
       </>
@@ -589,9 +604,7 @@ export default function App() {
             ))}
           </div>
           {(tradeType === "DIGITS" || tradeType === "OVERUNDER") && (
-            <div className="flex items-center gap-2 mt-3">
-              <p className="text-xs text-slate-500 flex-1">Barrier digit: <b>{digit}</b></p>
-            </div>
+            <p className="text-xs text-slate-500 mt-3">Barrier digit (tap a digit below): <b>{digit}</b></p>
           )}
           <div className="flex items-center gap-2 mt-3">
             <p className="text-xs text-slate-500 flex-1">Duration</p>
@@ -634,7 +647,7 @@ export default function App() {
       <>
         {chartView()}
         <Card>
-          <p className="font-bold text-sm">Preset bots (simulated)</p>
+          <p className="font-bold text-sm">Preset bots (random simulation)</p>
           <div className="grid grid-cols-1 gap-2 mt-3">
             {[
               ["Differs 5", { name: "Differs 5", contract: "Differs", pred: 5, stake: 1, ms: 3000 }],
