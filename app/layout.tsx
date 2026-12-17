@@ -1,26 +1,21 @@
-import type { Metadata } from "next";
 import "./globals.css";
-import "./custom.css";
+
+export const metadata = {
+  title: "KIRIMI TRADERS",
+};
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: "cover",
+  themeColor: "#F2F3F5",
 };
 
-export const metadata: Metadata = {
-  title: "Kirimi Traders",
-  description: "Kirimi Traders - Live Deriv Trading Hub",
-};
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, padding: 0, width: "100vw", maxWidth: "100vw", overflowX: "hidden", background: "#070B14" }}>
-        <div style={{ width: "100vw", maxWidth: "100vw", margin: 0, padding: 0, overflowX: "hidden" }}>
-          {children}
-        </div>
+      <body className="m-0 p-0 w-full h-[100dvh] overflow-hidden bg-[#F2F3F5]">
+        {children}
       </body>
     </html>
   );
