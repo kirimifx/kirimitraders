@@ -1,211 +1,679 @@
-"use client";
 import { useState, useEffect, useRef } from "react";
 
-const PAIRS = ["EURUSD", "GBPUSD", "XAUUSD"] as const;
-type Pair = (typeof PAIRS)[number];
-type Prices = Record<Pair, number>;
-const START: Prices = { EURUSD: 1.0668, GBPUSD: 1.2712, XAUUSD: 3658.0 };
-const STALE_MS = 6000;
+const APP_ID = "35eLUjSU3AvowooChKmRv";
+const TOKEN_KEY = "kirimi_deriv_token";
+const START_PRICE = 2132.36;
+const SYMBOLS = ["R_10", "R_25", "R_50", "R_75", "R_100", "1HZ100V"];
+const NAV = [
+  ["hub", "🏠 Home"],
+  ["builder", "🧩 Builder"],
+  ["manual", "📈 Trade"],
+  ["speed", "⚡ Speed"],
+  ["bots", "🤖 Bots"],
+  ["account", "👤 Account"],
+];
+const CONTRACTS = ["Differs", "Matches", "Over", "Under", "Even", "Odd"];
 
-// DRAWING CHART - TradingView Advanced, drawing toolbar ON
-function TradingViewChart({ pair, tf }: { pair: string, tf: string }) {
-  useEffect(() => {
-    const createWidget = () => {
-      const w = (window as any).TradingView;
-      if (!w) return;
-      const container = document.getElementById("tv-chart");
-      if (container) container.innerHTML = "";
-      new w.widget({
-        autosize: true,
-        symbol: "OANDA:" + pair,
-        interval: tf,
-        timezone: "Africa/Nairobi",
-        theme: "dark",
-        style: "1",
-        locale: "en",
-        toolbar_bg: "#f1f3f6",
-        enable_publishing: false,
-        hide_top_toolbar: false,
-        hide_side_toolbar: false,
-        allow_symbol_change: true,
-        container_id: "tv-chart",
-        enabled_features: ["use_localstorage_for_settings", "save_chart_properties_to_local_storage", "create_volume_indicator_by_default"],
-        disabled_features: [],
-        overrides: {
-          "mainSeriesProperties.candleStyle.upColor": "#22c55e",
-          "mainSeriesProperties.candleStyle.downColor": "#e11d48",
-        },
-      });
-    };
-    const scriptId = "tv-script";
-    if (!document.getElementById(scriptId)) {
-      const s = document.createElement("script");
-      s.id = scriptId;
-      s.src = "https://s3.tradingview.com/tv.js";
-      s.async = true;
-      s.onload = () => createWidget();
-      document.head.appendChild(s);
-    } else {
-      createWidget();
-    }
-  }, [pair, tf]);
-  return <div id="tv-chart" style={{ width: "100%", height: "calc(100vh - 260px)", background: "#000", borderRadius: 10 }} />;
-}
+// Decide if a sim tick wins for a given contract
+const simWin = (contract, last, pred) => {
+  if (contract === "Differs") return last !== pred;
+  if (contract === "Matches") return last === pred;
+  if (contract === "Over") return last > pred;
+  if (contract === "Under") return last < pred;
+  if (contract === "Even") return last % 2 === 0;
+  return last % 2 !== 0; // Odd
+};
 
-export default function Home() {
-  const [tab, setTab] = useState("chart");
-  const [pair, setPair] = useState<Pair>("EURUSD");
-  const [tf, setTf] = useState("15");
-  const [login, setLogin] = useState("");
-  const [pass, setPass] = useState("");
-  const [server, setServer] = useState("Headway-Demo");
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-2xl p-4 border border-black/5 shadow-sm w-full min-w-0 ${className}`}>
+    {children}
+  </div>
+);
+
+const Pill = ({ active, onClick, children }) => (
+  <button
+    onClick={onClick}
+    className={`shrink-0 px-3 py-2 rounded-full text-xs font-bold active:scale-95 transition ${
+      active ? "bg-[#0F4C6B] text-white" : "bg-[#F2F3F5] text-slate-600"
+    }`}
+  >
+    {children}
+  </button>
+);
+
+const Stepper = ({ value, onChange, step = 1, min = 0.35 }) => (
+  <div className="flex items-center gap-2">
+    <button
+      onClick={() => onChange(Math.max(min, +(value - step).toFixed(2)))}
+      className="w-11 h-11 rounded-full bg-[#F2F3F5] text-xl font-black shrink-0 active:scale-90"
+    >−</button>
+    <div className="flex-1 bg-[#F2F3F5] rounded-full py-2.5 text-center min-w-0">
+      <p className="text-lg font-black leading-none">${value.toFixed(2)}</p>
+    </div>
+    <button
+      onClick={() => onChange(+(value + step).toFixed(2))}
+      className="w-11 h-11 rounded-full bg-[#FF444F] text-white text-xl font-black shrink-0 active:scale-90"
+    >+</button>
+  </div>
+);
+
+export default function App() {
+  const [screen, setScreen] = useState("hub");
+  const [notice, setNotice] = useState("");
   const [connected, setConnected] = useState(false);
-  const [botOn, setBotOn] = useState(false);
-  const [kirimiOn, setKirimiOn] = useState(false);
-  const [sPair, setSPair] = useState<Pair>("EURUSD");
-  const [lot, setLot] = useState(0.01);
-  const [balance, setBalance] = useState(10);
-  const [openTrade, setOpenTrade] = useState<any>(null);
-  const [signalsList, setSignalsList] = useState<any[]>([]);
-  const [logs, setLogs] = useState<any[]>([]);
-  const [msg, setMsg] = useState("Login is OPTIONAL");
-  const [price, setPrice] = useState(3658.00);
-  const [forexPrice, setForexPrice] = useState(1.0668);
-  const [lastAnalysis, setLastAnalysis] = useState("Waiting...");
-  const [priceSource, setPriceSource] = useState("Live Market");
-  const [notifOn, setNotifOn] = useState(false);
-  const [prices, setPrices] = useState<{ current: Prices; prev: Prices }>({ current: START, prev: START });
-  const [lastUpdate, setLastUpdate] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const [ticks, setTicks] = useState(0);
-  const priceRef = useRef(3658.00);
-  const forexRef = useRef(1.0668);
-  const historyRef = useRef<number[]>([]);
-  const forexHistRef = useRef<number[]>([]);
-  const candlesRef = useRef<any[]>([]);
-  const forexCandlesRef = useRef<any[]>([]);
-  const tradeRef = useRef<any>(null);
-  const tickRef = useRef(0);
-  const lastSignalTime = useRef(0);
-  const addLog = (t: string) => setLogs(p => [{ time: new Date().toLocaleTimeString(), text: t }, ...p].slice(0, 25));
-  const connect = () => { if (!login || !pass) return setMsg("Login is optional"); setConnected(true); setMsg("Connected " + server + " - " + login); addLog("Connected " + server); setPass(""); };
-  useEffect(() => { if ("Notification" in window && Notification.permission === "granted") setNotifOn(true); }, []);
-  const enableNotif = async () => { if (!("Notification" in window)) return alert("Use Chrome"); const p = await Notification.requestPermission(); if (p === "granted") { setNotifOn(true); alert("✅ Pop ON"); } else alert("Please Allow"); };
-  const popSignal = (s: any) => { const text = `${s.dir} XAUUSD @ ${s.entry.toFixed(2)} TP ${s.tp.toFixed(2)} SL ${s.sl.toFixed(2)}`; try { if ("Notification" in window && Notification.permission === "granted") { const n = new Notification("🔔 KIRIMISCALPER", { body: text, requireInteraction: true }); n.onclick = () => { window.focus(); setTab("signals"); n.close(); }; } } catch {} try { if (navigator.vibrate) navigator.vibrate([500,200,500,200,500]); } catch {} try { const a = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg"); a.play(); } catch {} };
-  const copyOne = (s: any) => { const txt = `${s.dir} XAUUSD @ ${s.entry.toFixed(2)} TP ${s.tp.toFixed(2)} SL ${s.sl.toFixed(2)} Lot ${lot}`; navigator.clipboard?.writeText(txt); alert("Copied!\n" + txt); };
-  const MT5_INTENT = "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;component=net.metaquotes.metatrader5/.MainActivity;end";
-  const copySignal = (s: any) => {
-    const txt = `${s.dir} XAUUSD @ ${s.entry.toFixed(2)} TP ${s.tp.toFixed(2)} SL ${s.sl.toFixed(2)} Lot ${lot}`;
-    try { navigator.clipboard?.writeText(txt); } catch {}
-    alert("Signal Copied! ✅\n" + txt + "\n\nNow tap OPEN MT5 APP below.");
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [loginId, setLoginId] = useState("");
+  const [derivBalance, setDerivBalance] = useState(null);
+  const [tokenInput, setTokenInput] = useState("");
+  const [accountType, setAccountType] = useState("DEMO");
+  const [demoBalance, setDemoBalance] = useState(1000);
+
+  // market
+  const [symbol, setSymbol] = useState("R_75");
+  const [price, setPrice] = useState(START_PRICE);
+  const [hist, setHist] = useState([START_PRICE]);
+  const [prevPrice, setPrevPrice] = useState(START_PRICE);
+  const [lastDigit, setLastDigit] = useState(6);
+  const [digitCounts, setDigitCounts] = useState(Array(10).fill(0));
+  const [tickCount, setTickCount] = useState(0);
+
+  // manual trading
+  const [tradeType, setTradeType] = useState("DIGITS");
+  const [digit, setDigit] = useState(5);
+  const [stake, setStake] = useState(1);
+  const [duration, setDuration] = useState(5);
+  const [tradeResult, setTradeResult] = useState("");
+  const [sessionPL, setSessionPL] = useState(0);
+
+  // simulated bots (builder, free bots, speed bot all use this engine)
+  const [simOn, setSimOn] = useState(false);
+  const [simCfg, setSimCfg] = useState({ name: "Free Bot", contract: "Differs", pred: 5, stake: 1, ms: 3000 });
+  const [simPL, setSimPL] = useState(0);
+  const [simTrades, setSimTrades] = useState(0);
+  const [simWins, setSimWins] = useState(0);
+  const [simLog, setSimLog] = useState([]);
+
+  // builder
+  const [xmlText, setXmlText] = useState("");
+  const [xmlName, setXmlName] = useState("No bot loaded");
+  const [bMarket, setBMarket] = useState("R_100");
+  const [bContract, setBContract] = useState("Differs");
+  const [bPred, setBPred] = useState(5);
+  const [bStake, setBStake] = useState(1);
+
+  // refs so async handlers always see the latest values
+  const wsRef = useRef(null);
+  const symbolRef = useRef(symbol);
+  const priceRef = useRef(price);
+  const lastDigitRef = useRef(lastDigit);
+  const pendingBuy = useRef(null);
+  const isLive = connected && tickCount > 0;
+
+  // ---------- single price pipeline: every tick goes through here ----------
+  const pushTick = (q, digitFromQuote) => {
+    const ld = digitFromQuote;
+    setPrevPrice(priceRef.current);
+    priceRef.current = q;
+    lastDigitRef.current = ld;
+    setPrice(q);
+    setLastDigit(ld);
+    setHist((h) => [...h.slice(-29), q]);
+    setDigitCounts((c) => {
+      const n = [...c];
+      n[ld] += 1;
+      return n;
+    });
   };
-  const pushGold = (p: number, src: string) => { priceRef.current = p; setPrice(p); setPriceSource(src); historyRef.current.push(p); if (historyRef.current.length > 200) historyRef.current.shift(); tickRef.current++; if (tickRef.current % 3 === 0) { const slice = historyRef.current.slice(-3); candlesRef.current.push({ open: slice[0], high: Math.max(...slice), low: Math.min(...slice), close: slice[slice.length-1] }); if (candlesRef.current.length > 50) candlesRef.current.shift(); } };
-  const pushForex = (p: number, src: string) => { forexRef.current = p; setForexPrice(p); forexHistRef.current.push(p); if (forexHistRef.current.length > 200) forexHistRef.current.shift(); if (forexHistRef.current.length % 3 === 0) { const slice = forexHistRef.current.slice(-3); forexCandlesRef.current.push({ open: slice[0], high: Math.max(...slice), low: Math.min(...slice), close: slice[slice.length-1] }); if (forexCandlesRef.current.length > 50) forexCandlesRef.current.shift(); } };
+
+  // ---------- WebSocket: connect once, reconnect on drop ----------
   useEffect(() => {
-    const fetchLive = async () => {
-      const updated: Partial<Prices> = {};
-      try { const r = await fetch("https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT"); const d = await r.json(); const p = parseFloat(d.price); if (p > 1000) { pushGold(p, "Live Gold"); updated.XAUUSD = p; } } catch {}
-      try { const r = await fetch("https://api.exchangerate.host/convert?from=EUR&to=USD&amount=1"); const d = await r.json(); const p = parseFloat(d.result); if (p > 0.5 && p < 2) { if (sPair === "EURUSD") pushForex(p, "Live EURUSD"); updated.EURUSD = p; } } catch {}
-      try { const r = await fetch("https://api.exchangerate.host/convert?from=GBP&to=USD&amount=1"); const d = await r.json(); const p = parseFloat(d.result); if (p > 0.5 && p < 2) { if (sPair === "GBPUSD") pushForex(p, "Live GBPUSD"); updated.GBPUSD = p; } } catch {}
-      if (Object.keys(updated).length > 0) {
-        setPrices((s) => {
-          const prev = { ...s.prev };
-          for (const k of Object.keys(updated) as Pair[]) prev[k] = s.current[k];
-          return { prev, current: { ...s.current, ...updated } as Prices };
-        });
-        setLastUpdate(Date.now());
-        setTicks((c) => c + 1);
-      }
-      if (tradeRef.current) { const tr = tradeRef.current; const cur = tr.pair === "XAUUSD" ? priceRef.current : forexRef.current; const isGold = tr.pair === "XAUUSD"; const mult = isGold ? 10 : 10000; const tp = tr.tp || 5; const pp = tr.dir === "BUY" ? (cur - tr.entry) * mult : (tr.entry - cur) * mult; if (pp >= tp || pp <= -tp) { tradeRef.current = null; setOpenTrade(null); addLog(`CLOSED ${tr.dir} ${tr.pair} ${pp.toFixed(1)} pips`); } else setOpenTrade({ ...tr, pips: pp, profit: pp * lot }); }
+    let closed = false;
+    let timer;
+
+    const connect = () => {
+      const ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setConnected(true);
+        ws.send(JSON.stringify({ ticks: symbolRef.current, subscribe: 1 }));
+        const tok = localStorage.getItem(TOKEN_KEY);
+        if (tok) ws.send(JSON.stringify({ authorize: tok }));
+      };
+
+      ws.onmessage = (e) => {
+        const d = JSON.parse(e.data);
+        if (d.error) {
+          if (pendingBuy.current) pendingBuy.current = null;
+          setNotice(d.error.message);
+          setTradeResult("");
+          return;
+        }
+        switch (d.msg_type) {
+          case "tick": {
+            const q = Number(d.tick.quote);
+            const ld = parseInt(String(d.tick.quote).slice(-1), 10);
+            pushTick(q, isNaN(ld) ? 0 : ld);
+            setTickCount((c) => c + 1);
+            break;
+          }
+          case "authorize":
+            setIsAuthorized(true);
+            setLoginId(d.authorize.loginid);
+            setDerivBalance(d.authorize.balance);
+            setAccountType(d.authorize.loginid.startsWith("VR") ? "DEMO" : "REAL");
+            ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
+            setNotice(`Logged in as ${d.authorize.loginid}`);
+            break;
+          case "balance":
+            setDerivBalance(d.balance.balance);
+            break;
+          case "buy":
+            // Subscribe to the contract so we learn the result
+            ws.send(JSON.stringify({
+              proposal_open_contract: 1,
+              contract_id: d.buy.contract_id,
+              subscribe: 1,
+            }));
+            setTradeResult(`Trade #${d.buy.contract_id} open…`);
+            break;
+          case "proposal_open_contract": {
+            const c = d.proposal_open_contract;
+            if (c && c.is_sold) {
+              const p = Number(c.profit);
+              setSessionPL((s) => +(s + p).toFixed(2));
+              setTradeResult(`${p >= 0 ? "WIN" : "LOSS"} ${p >= 0 ? "+" : ""}$${p.toFixed(2)}`);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        setConnected(false);
+        if (!closed) timer = setTimeout(connect, 3000);
+      };
     };
-    fetchLive(); const fetchTimer = setInterval(fetchLive, 2000); const clockTimer = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(fetchTimer); clearInterval(clockTimer); };
-  }, [lot, sPair]);
+
+    connect();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      wsRef.current?.close();
+    };
+  }, []);
+
+  // ---------- switch market: reset and resubscribe ----------
   useEffect(() => {
-    if (!botOn) return;
-    const iv = setInterval(() => {
-      if (tradeRef.current) return;
-      const isGold = sPair === "XAUUSD"; const candles = isGold ? candlesRef.current : forexCandlesRef.current; const cur = isGold ? priceRef.current : forexRef.current;
-      if (candles.length < 5) return;
-      const closes = candles.slice(-14).map(c => c.close); let gains = 0, losses = 0;
-      for (let i = 1; i < closes.length; i++) { const d = closes[i] - closes[i-1]; if (d > 0) gains += d; else losses += -d; }
-      const rs = losses === 0 ? 100 : gains / (losses || 0.00001); const rsi = 100 - (100 / (1 + rs));
-      const ma9 = closes.slice(-9).reduce((a,b)=>a+b,0) / Math.min(9, closes.length); const maUp = cur > ma9;
-      if (rsi < 30 && maUp) { const tr = { dir: "BUY", entry: cur, pips: 0, profit: 0, tp: 10, pair: sPair }; tradeRef.current = tr; setOpenTrade(tr); addLog(`AUTO BUY ${sPair} @ ${cur.toFixed(isGold ? 2 : 5)} RSI ${rsi.toFixed(1)} LIVE`); }
-      else if (rsi > 70 && !maUp) { const tr = { dir: "SELL", entry: cur, pips: 0, profit: 0, tp: 10, pair: sPair }; tradeRef.current = tr; setOpenTrade(tr); addLog(`AUTO SELL ${sPair} @ ${cur.toFixed(isGold ? 2 : 5)} RSI ${rsi.toFixed(1)} LIVE`); }
-    }, 3000);
-    return () => clearInterval(iv);
-  }, [botOn, sPair, lot]);
+    symbolRef.current = symbol;
+    setHist([priceRef.current]);
+    setTickCount(0);
+    const ws = wsRef.current;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ forget_all: "ticks" }));
+      ws.send(JSON.stringify({ ticks: symbol, subscribe: 1 }));
+    }
+  }, [symbol]);
+
+  // ---------- simulated price when not connected ----------
   useEffect(() => {
-    if (!kirimiOn) return;
-    const iv = setInterval(() => {
-      const candles = candlesRef.current; const hist = historyRef.current;
-      if (candles.length < 3 || hist.length < 6) { setLastAnalysis(`Starting... ${candles.length}/3 - Live XAUUSD ${priceRef.current.toFixed(2)}`); return; }
-      const last = candles[candles.length - 1]; const prev = candles[candles.length - 2];
-      const recentHigh = Math.max(...candles.slice(-5).map(c => c.high)); const recentLow = Math.min(...candles.slice(-5).map(c => c.low));
-      const cur = priceRef.current; const prevPrice = hist[hist.length - 2] || cur;
-      const momentumUp = cur > prevPrice; const momentumDown = cur < prevPrice;
-      const sweepLow = last.low < recentLow && cur > recentLow; const sweepHigh = last.high > recentHigh && cur < recentHigh;
-      const bosUp = cur > recentHigh; const bosDown = cur < recentLow;
-      const bullishEngulfing = last.close > last.open && last.close > prev.open; const bearishEngulfing = last.close < last.open && last.close < prev.open;
-      const buyScore = (sweepLow?1:0)+(bosUp?1:0)+(bullishEngulfing?1:0)+(momentumUp?1:0);
-      const sellScore = (sweepHigh?1:0)+(bosDown?1:0)+(bearishEngulfing?1:0)+(momentumDown?1:0);
-      setLastAnalysis(`Live XAUUSD ${cur.toFixed(2)} | BUY ${buyScore}/4 SELL ${sellScore}/4 | High ${recentHigh.toFixed(2)} Low ${recentLow.toFixed(2)}`);
-      const now2 = Date.now(); if (now2 - lastSignalTime.current < 5000) return;
-      if (buyScore >= 2) { const entry = cur; const s = { dir: "BUY", entry, tp: entry+0.5, sl: entry-0.5, livePrice: `Live ${cur.toFixed(2)}`, time: new Date().toLocaleTimeString(), reason: `Score ${buyScore}/4 UP - LIVE` }; lastSignalTime.current = now2; setSignalsList(p => [s, ...p].slice(0, 20)); popSignal(s); addLog(`KIRIMI BUY @ ${entry.toFixed(2)} LIVE`); }
-      else if (sellScore >= 2) { const entry = cur; const s = { dir: "SELL", entry, tp: entry-0.5, sl: entry+0.5, livePrice: `Live ${cur.toFixed(2)}`, time: new Date().toLocaleTimeString(), reason: `Score ${sellScore}/4 DOWN - LIVE` }; lastSignalTime.current = now2; setSignalsList(p => [s, ...p].slice(0, 20)); popSignal(s); addLog(`KIRIMI SELL @ ${entry.toFixed(2)} LIVE`); }
+    if (isLive) return;
+    const id = setInterval(() => {
+      const next = +(priceRef.current + (Math.random() - 0.48) * 1.2).toFixed(2);
+      pushTick(next, parseInt(String(next.toFixed(2)).slice(-1), 10));
     }, 1000);
-    return () => clearInterval(iv);
-  }, [kirimiOn, lot]);
-  const isLive = lastUpdate !== null && now - lastUpdate < STALE_MS;
-  const decimals = (p: Pair) => (p === "XAUUSD" ? 2 : 5);
-  const curPairKey: Pair = tab === "scalper" ? sPair : pair;
-  const currentPrice = prices.current[curPairKey];
-  const change = currentPrice - prices.prev[curPairKey];
-  const isUp = change >= 0;
-  const badge = isLive ? "● LIVE" : lastUpdate === null ? "● CONNECTING" : "● DELAYED";
-  const badgeColor = isLive ? "#14532d" : "#78350f";
-  const inp = { width: "100%", padding: 11, borderRadius: 10, border: "none", background: "#222", color: "white", boxSizing: "border-box" as any };
-  const navBtn = (v: string, label: string, icon: string) => (<button key={v} onClick={() => setTab(v)} style={{ flex: 1, padding: "8px 2px", border: "none", background: tab === v ? "#eab308" : "transparent", color: tab === v ? "#000" : "#fff", borderRadius: 10, fontSize: 10, fontWeight: "bold", display: "flex", flexDirection: "column" as any, alignItems: "center", gap: 1 }}><span style={{ fontSize: 16 }}>{icon}</span>{label}{v === "signals" && signalsList.length > 0 ? ` (${signalsList.length})` : ""}</button>);
-  const displayPrice = tab === "scalper" && sPair !== "XAUUSD" ? forexPrice : price;
-  return (
-    <main style={{ maxWidth: 500, margin: "0 auto", background: "#0a0f1e", minHeight: "100vh", color: "white", fontFamily: "sans-serif", padding: "8px 8px 70px 8px" }}>
-      <style>{`@keyframes pulse { 0%{opacity:1} 50%{opacity:0.3} 100%{opacity:1} }`}</style>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 4px" }}><b style={{ fontSize: 14 }}>Kirimi FX <span style={{ color: "#eab308" }}>{displayPrice.toFixed(sPair !== "XAUUSD" && tab === "scalper" ? 5 : 2)}</span></b><button onClick={enableNotif} style={{ padding: "5px 10px", background: notifOn ? "#22c55e" : "#333", color: "#fff", border: "none", borderRadius: 20, fontSize: 11, fontWeight: "bold" }}>{notifOn ? "🔔 ON" : "🔕 OFF"}</button></div>
-      <div style={{ background: "#111827", padding: 8, borderRadius: 10, margin: "6px 0", display: "flex", justifyContent: "space-between", fontSize: 11 }}><span style={{ animation: isLive ? "pulse 1.5s infinite" : "none", background: badgeColor, padding: "3px 8px", borderRadius: 20, fontWeight: "bold" }}>{badge}</span><span style={{ color: "#94a3b8" }}>{lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : "..."} | Ticks: {ticks} | {priceSource} | Change: {isUp ? "+" : ""}{change.toFixed(decimals(curPairKey))}</span></div>
-      {openTrade && <div style={{ background: openTrade.dir === "BUY" ? "#14532d" : "#7f1d1d", padding: 10, borderRadius: 10, marginBottom: 6, display: "flex", justifyContent: "space-between", fontSize: 12 }}><b>OPEN: {openTrade.dir} {openTrade.pair} @ {openTrade.entry.toFixed(openTrade.pair === "XAUUSD" ? 2 : 5)}</b><b style={{ color: openTrade.pips >= 0 ? "#4ade80" : "#fca5a5" }}>{openTrade.pips.toFixed(1)} pips | ${openTrade.profit?.toFixed(2)}</b></div>}
-      {tab === "chart" && <div>
-        <div style={{ display: "flex", gap: 6, margin: "4px 0" }}>{PAIRS.map((p) => { const up = prices.current[p] >= prices.prev[p]; return (<button key={p} onClick={() => setPair(p)} style={{ flex: 1, padding: "6px 10px", borderRadius: 20, border: "none", background: pair === p ? "#2563eb" : "#1e293b", color: "white", fontWeight: "bold", fontSize: 11 }}>{p} {prices.current[p].toFixed(decimals(p))} {up ? "▲" : "▼"}</button>); })}</div>
-        <div style={{ display: "flex", gap: 6, margin: "4px 0" }}>{["1","5","15","60","240","D"].map(t => <button key={t} onClick={() => setTf(t)} style={{ flex: 1, padding: "6px 2px", borderRadius: 15, border: "none", background: tf === t ? "#eab308" : "#1e293b", color: tf === t ? "#000" : "#fff", fontWeight: "bold", fontSize: 11 }}>{t === "D" ? "1D" : t + "m"}</button>)}</div>
-        <TradingViewChart pair={pair} tf={tf} />
-      </div>}
-      {tab === "scalper" && <div>
-        <div style={{ display: "flex", gap: 8 }}><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Balance</p><b>${balance.toFixed(2)}</b></div><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Live {sPair}</p><b>{(sPair === "XAUUSD" ? price : forexPrice).toFixed(sPair === "XAUUSD" ? 2 : 5)}</b></div><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Status</p><b>{botOn ? "ON - NO LOGIN" : "OFF"}</b></div></div>
-        {openTrade && <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10, border: "1px solid #eab308" }}><b>Open Trade: {openTrade.dir} {openTrade.pair} @ {openTrade.entry.toFixed(openTrade.pair === "XAUUSD" ? 2 : 5)} | {openTrade.pips.toFixed(1)} pips | ${openTrade.profit?.toFixed(2)}</b></div>}
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>Login Headway (OPTIONAL)</h3><input value={login} onChange={e => setLogin(e.target.value)} placeholder="Login - Optional" style={inp} /><input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Password - Optional" style={{ ...inp, marginTop: 8 }} /><select value={server} onChange={e => setServer(e.target.value)} style={{ ...inp, marginTop: 8 }}><option value="Headway-Demo">Headway-Demo</option><option value="Headway-Real">Headway-Real</option></select><button onClick={connect} style={{ width: "100%", marginTop: 8, padding: 13, background: connected ? "#22c55e" : "#2563eb", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>{connected ? "Connected " + login : "Save Login (Optional)"}</button><p style={{ fontSize: 12, textAlign: "center" }}>{msg}</p></div>
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>Auto Scalper - NO LOGIN NEEDED - LIVE PRICE</h3><div style={{ display: "flex", gap: 6 }}>{PAIRS.map(p => <button key={p} onClick={() => setSPair(p)} style={{ flex: 1, padding: 9, borderRadius: 8, border: "none", background: sPair === p ? "#2563eb" : "#222", color: "white", fontWeight: "bold" }}>{p}</button>)}</div><p style={{ fontSize: 12 }}>Lot {lot} | TP 10 SL 10 | {badge} | {priceSource} | Ticks: {ticks}</p><div style={{ display: "flex", gap: 6 }}>{[0.01, 0.02, 0.05].map(l => <button key={l} onClick={() => setLot(l)} style={{ flex: 1, padding: 9, borderRadius: 8, border: "none", background: lot === l ? "#eab308" : "#222", color: lot === l ? "black" : "white", fontWeight: "bold" }}>{l}</button>)}</div>{!botOn ? <button onClick={() => setBotOn(true)} style={{ width: "100%", marginTop: 10, padding: 15, background: "#22c55e", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>START AUTO SCALPER - NO LOGIN</button> : <button onClick={() => setBotOn(false)} style={{ width: "100%", marginTop: 10, padding: 15, background: "#e11d48", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>STOP</button>}</div>
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>Log</h3>{logs.map((l, i) => <p key={i} style={{ fontSize: 12, margin: "5px 0" }}>{l.time} - {l.text}</p>)}</div>
-      </div>}
-      {tab === "kirimi" && <div>
-        <div style={{ display: "flex", gap: 8 }}><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Balance</p><b>${balance.toFixed(2)}</b></div><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Live XAUUSD</p><b>{price.toFixed(2)}</b></div><div style={{ flex: 1, background: "#111827", padding: 10, borderRadius: 10 }}><p style={{ margin: 0, fontSize: 12, color: "#aaa" }}>Kirimi</p><b>{kirimiOn ? "ON - NO LOGIN" : "OFF"}</b></div></div>
-        <div style={{ background: "#065f46", padding: 10, borderRadius: 10, marginTop: 10, fontSize: 12 }}><b>Live:</b> {lastAnalysis}<br />Signals: {signalsList.length} | Pop: {notifOn ? "ON" : "OFF"} | {badge} | Ticks: {ticks}</div>
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>Login Headway (OPTIONAL)</h3><input value={login} onChange={e => setLogin(e.target.value)} placeholder="Login - Optional" style={inp} /><input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Password - Optional" style={{ ...inp, marginTop: 8 }} /><select value={server} onChange={e => setServer(e.target.value)} style={{ ...inp, marginTop: 8 }}><option value="Headway-Demo">Headway-Demo</option><option value="Headway-Real">Headway-Real</option></select><button onClick={connect} style={{ width: "100%", marginTop: 8, padding: 13, background: connected ? "#22c55e" : "#2563eb", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>{connected ? "Connected " + login : "Save Login (Optional)"}</button><p style={{ fontSize: 12, textAlign: "center" }}>{msg}</p></div>
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>KirimiScalper - NO LOGIN NEEDED - LIVE PRICE</h3><p style={{ fontSize: 12 }}>Lot {lot} | TP 5 SL 5 | {badge} | {priceSource}</p><div style={{ display: "flex", gap: 6 }}>{[0.01, 0.02, 0.05].map(l => <button key={l} onClick={() => setLot(l)} style={{ flex: 1, padding: 9, borderRadius: 8, border: "none", background: lot === l ? "#eab308" : "#222", color: lot === l ? "black" : "white", fontWeight: "bold" }}>{l}</button>)}</div>{!kirimiOn ? <button onClick={() => setKirimiOn(true)} style={{ width: "100%", marginTop: 10, padding: 15, background: "#22c55e", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>START KIRIMISCALPER - NO LOGIN</button> : <button onClick={() => setKirimiOn(false)} style={{ width: "100%", marginTop: 10, padding: 15, background: "#e11d48", border: "none", borderRadius: 10, color: "white", fontWeight: "bold" }}>STOP</button>}</div>
-        <div style={{ background: "#111827", padding: 12, borderRadius: 12, marginTop: 10 }}><h3 style={{ margin: "0 0 8px" }}>Log</h3>{logs.map((l, i) => <p key={i} style={{ fontSize: 12, margin: "5px 0" }}>{l.time} - {l.text}</p>)}</div>
-      </div>}
-      {tab === "signals" && <div>
-        <h2 style={{ textAlign: "center", fontSize: 18, margin: "6px 0" }}>📡 Signals for MT5 - TAP TO OPEN MT5</h2>
-        <div style={{ background: "#111827", padding: 10, borderRadius: 10, fontSize: 12, textAlign: "center" }}>Step 1: Tap COPY on signal &nbsp;|&nbsp; Step 2: Tap OPEN MT5 APP &nbsp;|&nbsp; Step 3: Place trade in MT5</div>
-        {signalsList.length === 0 && <div style={{ background: "#111827", padding: 20, borderRadius: 12, textAlign: "center", marginTop: 10 }}>No signals yet.<br />Go to KirimiScalper → START - NO LOGIN → Wait 6 sec.<br /><a href={MT5_INTENT} style={{ display: "block", marginTop: 10, padding: "12px 20px", background: "#2563eb", color: "#fff", borderRadius: 10, fontWeight: "bold", textDecoration: "none" }}>💹 OPEN MT5 APP NOW</a></div>}
-        {signalsList.map((s, i) => (<div key={i} style={{ background: s.dir === "BUY" ? "#22c55e" : "#e11d48", padding: 14, borderRadius: 14, textAlign: "center", marginTop: 10, border: i === 0 ? "2px solid #eab308" : "none" }}><div style={{ fontSize: 18, fontWeight: "bold" }}>{i === 0 ? "🔔 LATEST - " : ""}{s.dir} XAUUSD @ {s.entry.toFixed(2)}</div><div style={{ fontSize: 12 }}>Time: {s.time} | {s.livePrice} | Lot {lot}</div><div style={{ background: "#00000055", padding: 10, borderRadius: 10, marginTop: 8, fontSize: 14 }}>Entry <b>{s.entry.toFixed(2)}</b> | TP <b>{s.tp.toFixed(2)}</b> | SL <b>{s.sl.toFixed(2)}</b><br />{s.reason}</div><div style={{ display: "flex", gap: 8, marginTop: 10 }}><a href={MT5_INTENT} onClick={() => copySignal(s)} style={{ flex: 1, padding: "12px 10px", background: "#fff", color: "#000", borderRadius: 10, fontWeight: "bold", textDecoration: "none", textAlign: "center" }}>💹 OPEN MT5 APP</a><button onClick={() => copyOne(s)} style={{ flex: 1, padding: "12px 10px", background: "transparent", color: "#fff", border: "1px solid #fff", borderRadius: 10, fontWeight: "bold" }}>📋 COPY ONLY</button></div></div>))}
-      </div>}
-      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, maxWidth: 500, margin: "0 auto", background: "#111827", display: "flex", gap: 4, padding: "6px 6px", borderTop: "1px solid #333", zIndex: 100 }}>
-        {navBtn("chart", "Chart", "📈")}
-        {navBtn("scalper", "Auto", "🤖")}
-        {navBtn("kirimi", "Kirimi", "⚡")}
-        {navBtn("signals", "Signals", "📡")}
-        <a href={MT5_INTENT} style={{ flex: 1, padding: "8px 2px", background: "#2563eb", color: "#fff", borderRadius: 10, fontSize: 10, fontWeight: "bold", textAlign: "center", textDecoration: "none", display: "flex", flexDirection: "column" as any, alignItems: "center", gap: 1 }}><span style={{ fontSize: 16 }}>💹</span>MT5</a>
-      </div>
-    </main>
+    return () => clearInterval(id);
+  }, [isLive]);
+
+  // ---------- simulated bot engine ----------
+  useEffect(() => {
+    if (!simOn) return;
+    const id = setInterval(() => {
+      const last = lastDigitRef.current;
+      const win = simWin(simCfg.contract, last, simCfg.pred);
+      const amt = win ? +(simCfg.stake * 0.85).toFixed(2) : -simCfg.stake;
+      setSimPL((p) => +(p + amt).toFixed(2));
+      setSimTrades((t) => t + 1);
+      if (win) setSimWins((w) => w + 1);
+      if (accountType === "DEMO") setDemoBalance((b) => +(b + amt).toFixed(2));
+      setSimLog((l) => [
+        `${win ? "WIN" : "LOSS"} ${simCfg.contract} ${simCfg.pred} • digit ${last} • ${amt >= 0 ? "+" : ""}$${amt.toFixed(2)}`,
+        ...l,
+      ].slice(0, 6));
+    }, simCfg.ms);
+    return () => clearInterval(id);
+  }, [simOn, simCfg, accountType]);
+
+  // ---------- helpers ----------
+  const startSim = (cfg) => {
+    setSimCfg(cfg);
+    setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]);
+    setSimOn(true);
+    setScreen("bots");
+  };
+
+  const placeTrade = (side) => {
+    if (accountType === "REAL") {
+      if (!isAuthorized || !wsRef.current) {
+        setNotice("Log in with Deriv first to trade REAL.");
+        return;
+      }
+      const map = {
+        DIGITS: side === "Matches" ? "DIGITMATCH" : "DIGITDIFF",
+        RISEFALL: side === "Rise" ? "CALL" : "PUT",
+        OVERUNDER: side === "Over" ? "DIGITOVER" : "DIGITUNDER",
+        EVENODD: side === "Even" ? "DIGITEVEN" : "DIGITODD",
+      };
+      const parameters = {
+        amount: stake,
+        basis: "stake",
+        contract_type: map[tradeType],
+        currency: "USD",
+        duration,
+        duration_unit: "t",
+        symbol,
+      };
+      if (tradeType === "DIGITS" || tradeType === "OVERUNDER") parameters.barrier = String(digit);
+      wsRef.current.send(JSON.stringify({ buy: 1, price: stake, parameters }));
+      setTradeResult("Placing trade…");
+      return;
+    }
+
+    // DEMO: resolve against the latest tick
+    const last = lastDigitRef.current;
+    let win = false;
+    let label = "";
+    if (tradeType === "DIGITS") {
+      win = side === "Matches" ? last === digit : last !== digit;
+      label = `${side} ${digit}`;
+    } else if (tradeType === "RISEFALL") {
+      win = side === "Rise" ? price > prevPrice : price < prevPrice;
+      label = side;
+    } else if (tradeType === "OVERUNDER") {
+      win = side === "Over" ? last > digit : last < digit;
+      label = `${side} ${digit}`;
+    } else {
+      win = side === "Even" ? last % 2 === 0 : last % 2 !== 0;
+      label = side;
+    }
+    const amt = win ? +(stake * 0.85).toFixed(2) : -stake;
+    setDemoBalance((b) => +(b + amt).toFixed(2));
+    setSessionPL((s) => +(s + amt).toFixed(2));
+    setTradeResult(`${win ? "WIN" : "LOSS"} • ${label} • last digit ${last} • ${amt >= 0 ? "+" : ""}$${amt.toFixed(2)}`);
+  };
+
+  const loadXml = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const txt = String(r.result || "");
+      setXmlText(txt);
+      setXmlName(f.name);
+      const stakeM = txt.match(/(?:stake|amount)[^0-9]*([0-9]+(?:\.[0-9]+)?)/i);
+      const predM = txt.match(/prediction[^0-9]*([0-9])/i);
+      const symM = txt.match(/R_\d+|1HZ\d+V/i);
+      if (stakeM) setBStake(parseFloat(stakeM[1]));
+      if (predM) setBPred(parseInt(predM[1], 10));
+      if (symM) setBMarket(symM[0].toUpperCase());
+      const c = CONTRACTS.find((k) => new RegExp(k, "i").test(txt));
+      if (c) setBContract(c);
+      setNotice(`Loaded ${f.name}. Review settings before running.`);
+    };
+    r.readAsText(f);
+  };
+
+  const saveXml = () => {
+    if (!xmlText) return setNotice("Load an XML bot first.");
+    const url = URL.createObjectURL(new Blob([xmlText], { type: "text/xml" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = xmlName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const saveToken = () => {
+    const t = tokenInput.trim();
+    if (!t) return setNotice("Paste your Deriv API token.");
+    localStorage.setItem(TOKEN_KEY, t);
+    if (wsRef.current?.readyState === 1) wsRef.current.send(JSON.stringify({ authorize: t }));
+    setTokenInput("");
+    setNotice("Token saved. Connecting…");
+  };
+
+  const logout = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    setIsAuthorized(false);
+    setLoginId("");
+    setDerivBalance(null);
+    setAccountType("DEMO");
+    setNotice("Logged out.");
+  };
+
+  const loginWithDeriv = () => {
+    window.location.href = `https://oauth.deriv.com/oauth2/authorize?app_id=${APP_ID}&l=EN&brand=deriv`;
+  };
+
+  // ---------- derived values ----------
+  const balance = accountType === "REAL" ? derivBalance ?? 0 : demoBalance;
+  const totalDigits = digitCounts.reduce((a, b) => a + b, 0) || 1;
+  const digitPct = digitCounts.map((c) => Math.round((c / totalDigits) * 100));
+  const maxPct = Math.max(...digitPct);
+  const minPct = Math.min(...digitPct);
+
+  // ---------- views (plain functions, not components, so inputs keep focus) ----------
+  const shell = (title, body) => (
+    <div className="h-[100dvh] w-full flex flex-col bg-[#F2F3F5] text-[#222] overflow-hidden">
+      <header className="bg-white px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2 border-b border-black/5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FF444F] text-white font-black flex items-center justify-center shrink-0">K</div>
+            <div className="min-w-0">
+              <p className="font-black text-[15px] leading-none truncate">
+                KIRIMI <span className="text-[#FF444F]">TRADERS</span>
+              </p>
+              <p className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">
+                {title} • {isLive ? "● LIVE" : connected ? "◐ WAITING" : "○ OFFLINE"}
+              </p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-[9px] text-slate-400 font-semibold">{accountType}</p>
+            <p className="text-[15px] font-black leading-none">${balance.toFixed(2)}</p>
+          </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto mt-2 pb-1 -mx-3 px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {NAV.map(([id, label]) => (
+            <Pill key={id} active={screen === id} onClick={() => setScreen(id)}>{label}</Pill>
+          ))}
+        </div>
+      </header>
+
+      {notice && (
+        <div className="mx-3 mt-2 shrink-0 bg-amber-50 text-amber-800 text-xs font-semibold rounded-xl px-3 py-2 flex justify-between gap-2">
+          <span className="min-w-0 break-words">{notice}</span>
+          <button onClick={() => setNotice("")} className="font-black shrink-0">✕</button>
+        </div>
+      )}
+
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] space-y-3">
+        {body}
+      </main>
+    </div>
   );
+
+  const chartView = () => {
+    const min = Math.min(...hist);
+    const max = Math.max(...hist);
+    const range = max - min || 1;
+    const pts = hist
+      .map((p, i) => `${(i / Math.max(hist.length - 1, 1)) * 300},${60 - ((p - min) / range) * 50}`)
+      .join(" ");
+    const up = hist[hist.length - 1] >= hist[0];
+    return (
+      <Card>
+        <div className="flex justify-between text-xs font-bold">
+          <span className="text-slate-500">{symbol}</span>
+          <span className={isLive ? "text-emerald-600" : "text-amber-600"}>{isLive ? "● LIVE" : "○ SIM"}</span>
+        </div>
+        <p className="text-[30px] font-black leading-none mt-1">${price.toFixed(2)}</p>
+        <svg viewBox="0 0 300 70" className="w-full h-[80px] mt-2" preserveAspectRatio="none">
+          <polyline fill="none" stroke={up ? "#00A86B" : "#FF444F"} strokeWidth="2.5" strokeLinecap="round" points={pts} />
+        </svg>
+        <div className="flex justify-between text-[11px] text-slate-400">
+          <span>Low ${min.toFixed(2)}</span><span>High ${max.toFixed(2)}</span>
+        </div>
+        <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {SYMBOLS.map((s) => (
+            <Pill key={s} active={symbol === s} onClick={() => setSymbol(s)}>{s === "1HZ100V" ? "V100" : s}</Pill>
+          ))}
+        </div>
+      </Card>
+    );
+  };
+
+  const digitsView = () => (
+    <Card>
+      <div className="flex justify-between text-sm font-bold">
+        <span>Last-digit frequency</span>
+        <span className="text-xs text-slate-400">{totalDigits} ticks</span>
+      </div>
+      <div className="grid grid-cols-5 gap-2 mt-3">
+        {digitPct.map((p, d) => (
+          <button
+            key={d}
+            onClick={() => setDigit(d)}
+            className={`rounded-xl py-2.5 text-center border-2 active:scale-95 ${
+              digit === d ? "border-[#FF444F] bg-red-50" : "border-transparent bg-[#F2F3F5]"
+            }`}
+          >
+            <p className="font-black leading-none">{d}</p>
+            <p className="text-[11px] font-bold text-slate-500 mt-1">{p}%</p>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500 mt-2">
+        Most: <b className="text-emerald-600">{digitPct.indexOf(maxPct)} ({maxPct}%)</b> • Least:{" "}
+        <b className="text-red-500">{digitPct.indexOf(minPct)} ({minPct}%)</b>
+      </p>
+    </Card>
+  );
+
+  const simPanel = () => (
+    <Card>
+      <p className="text-xs font-bold text-slate-500">{simCfg.name} • SIMULATION</p>
+      <p className={`text-[30px] font-black mt-1 ${simPL >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+        {simPL >= 0 ? "+" : ""}${simPL.toFixed(2)}
+      </p>
+      <p className="text-sm text-slate-500">
+        Trades {simTrades} • Wins {simWins} • {simTrades ? Math.round((simWins / simTrades) * 100) : 0}%
+      </p>
+      <div className="flex gap-2 mt-3">
+        <button
+          onClick={() => setSimOn(!simOn)}
+          className={`flex-1 py-3.5 rounded-full font-bold text-white text-sm active:scale-95 ${simOn ? "bg-red-600" : "bg-[#00A86B]"}`}
+        >
+          {simOn ? "■ STOP" : "▶ RUN"}
+        </button>
+        <button
+          onClick={() => { setSimOn(false); setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]); }}
+          className="px-5 py-3.5 rounded-full font-bold bg-[#F2F3F5] text-sm active:scale-95"
+        >Reset</button>
+      </div>
+      <div className="space-y-1.5 mt-3">
+        {simLog.map((l, i) => (
+          <p key={i} className="text-xs font-semibold bg-[#F2F3F5] p-2.5 rounded-xl break-words">{l}</p>
+        ))}
+      </div>
+    </Card>
+  );
+
+  // ---------- screens ----------
+  if (screen === "hub")
+    return shell("Home", (
+      <>
+        <button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-3.5 rounded-full font-bold text-sm active:scale-95">
+          Login with Deriv (Real)
+        </button>
+        {chartView()}
+        {digitsView()}
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            ["🧩", "Bot Builder", "builder"],
+            ["📈", "Manual Trade", "manual"],
+            ["⚡", "Speed Bot", "speed"],
+            ["🤖", "Free Bots", "bots"],
+          ].map(([icon, title, go]) => (
+            <button key={go} onClick={() => setScreen(go)} className="bg-white rounded-2xl p-4 text-left border border-black/5 shadow-sm active:scale-[0.98] min-w-0">
+              <div className="text-2xl">{icon}</div>
+              <p className="font-bold mt-2 text-sm">{title}</p>
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+          Trading carries risk. You may lose some or all of your money. Accounts are provided by Deriv.
+        </p>
+      </>
+    ));
+
+  if (screen === "builder")
+    return shell("Bot Builder", (
+      <>
+        <Card>
+          <div className="flex gap-2">
+            <label className="flex-1 bg-[#FF444F] text-white py-3 rounded-full font-bold text-center text-sm cursor-pointer active:scale-95">
+              Load XML
+              <input type="file" accept=".xml,.txt" onChange={loadXml} className="hidden" />
+            </label>
+            <button onClick={saveXml} className="flex-1 bg-[#F2F3F5] py-3 rounded-full font-bold text-sm active:scale-95">Save XML</button>
+          </div>
+          <p className="text-xs font-bold mt-2 text-slate-600 truncate">Loaded: {xmlName}</p>
+        </Card>
+        <Card>
+          <p className="font-bold text-sm">Settings</p>
+          <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
+            <label className="bg-[#F2F3F5] rounded-xl p-2.5">Market
+              <select value={bMarket} onChange={(e) => setBMarket(e.target.value)} className="w-full bg-transparent font-bold outline-none mt-1">
+                {SYMBOLS.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="bg-[#F2F3F5] rounded-xl p-2.5">Contract
+              <select value={bContract} onChange={(e) => setBContract(e.target.value)} className="w-full bg-transparent font-bold outline-none mt-1">
+                {CONTRACTS.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            <label className="bg-[#F2F3F5] rounded-xl p-2.5">Prediction (0-9)
+              <input type="number" min="0" max="9" value={bPred} onChange={(e) => setBPred(Math.min(9, Math.max(0, parseInt(e.target.value, 10) || 0)))} className="w-full bg-transparent font-bold outline-none mt-1" />
+            </label>
+            <label className="bg-[#F2F3F5] rounded-xl p-2.5">Stake (USD)
+              <input type="number" min="0.35" step="0.01" value={bStake} onChange={(e) => setBStake(Math.max(0.35, parseFloat(e.target.value) || 0.35))} className="w-full bg-transparent font-bold outline-none mt-1" />
+            </label>
+          </div>
+          <button
+            onClick={() => { setSimCfg({ name: `Builder • ${xmlName}`, contract: bContract, pred: bPred, stake: bStake, ms: 2000 }); setSimPL(0); setSimTrades(0); setSimWins(0); setSimLog([]); setSimOn(true); }}
+            className="w-full bg-[#0F4C6B] text-white py-3 rounded-full font-bold mt-3 text-sm active:scale-95"
+          >
+            Run in simulation
+          </button>
+          <p className="text-[11px] text-slate-400 mt-2">Loaded XML sets these fields. It does not execute the XML logic itself.</p>
+        </Card>
+        {(simOn || simTrades > 0) && simPanel()}
+      </>
+    ));
+
+  if (screen === "manual")
+    return shell("Manual Trade", (
+      <>
+        {chartView()}
+        <Card>
+          <p className="text-xs text-slate-500">Session P/L: <b className={sessionPL >= 0 ? "text-emerald-600" : "text-red-500"}>${sessionPL.toFixed(2)}</b></p>
+          {tradeResult && (
+            <p className={`text-center font-bold mt-2 p-2.5 rounded-xl text-sm break-words ${tradeResult.startsWith("WIN") ? "bg-emerald-50 text-emerald-700" : tradeResult.startsWith("LOSS") ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-700"}`}>
+              {tradeResult}
+            </p>
+          )}
+          <p className="text-sm font-bold mt-4">Trade type</p>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            {[["DIGITS", "Digits"], ["RISEFALL", "Rise / Fall"], ["OVERUNDER", "Over / Under"], ["EVENODD", "Even / Odd"]].map(([t, l]) => (
+              <button key={t} onClick={() => setTradeType(t)} className={`py-2.5 rounded-full font-bold text-xs active:scale-95 ${tradeType === t ? "bg-[#0F4C6B] text-white" : "bg-[#F2F3F5]"}`}>{l}</button>
+            ))}
+          </div>
+          <p className="text-sm font-bold mt-4">Stake</p>
+          <div className="mt-2"><Stepper value={stake} onChange={setStake} /></div>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {[0.35, 1, 2, 5, 10, 50].map((s) => (
+              <button key={s} onClick={() => setStake(s)} className={`flex-1 min-w-[48px] py-2 rounded-full font-bold text-xs active:scale-95 ${stake === s ? "bg-black text-white" : "bg-[#F2F3F5]"}`}>${s}</button>
+            ))}
+          </div>
+          {(tradeType === "DIGITS" || tradeType === "OVERUNDER") && (
+            <div className="flex items-center gap-2 mt-3">
+              <p className="text-xs text-slate-500 flex-1">Barrier digit: <b>{digit}</b></p>
+            </div>
+          )}
+          <div className="flex items-center gap-2 mt-3">
+            <p className="text-xs text-slate-500 flex-1">Duration</p>
+            {[5, 10].map((d) => (
+              <button key={d} onClick={() => setDuration(d)} className={`px-3 py-2 rounded-full text-xs font-bold ${duration === d ? "bg-black text-white" : "bg-[#F2F3F5]"}`}>{d} ticks</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-4">
+            {{
+              DIGITS: [["Matches", `MATCH ${digit}`], ["Differs", `DIFFER ${digit}`]],
+              RISEFALL: [["Rise", "↑ RISE"], ["Fall", "↓ FALL"]],
+              OVERUNDER: [["Over", `OVER ${digit}`], ["Under", `UNDER ${digit}`]],
+              EVENODD: [["Even", "EVEN"], ["Odd", "ODD"]],
+            }[tradeType].map(([side, label], i) => (
+              <button key={side} onClick={() => placeTrade(side)} className={`${i === 0 ? "bg-[#00A86B]" : "bg-[#FF444F]"} text-white py-3.5 rounded-full font-bold text-sm active:scale-95`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </Card>
+        {digitsView()}
+      </>
+    ));
+
+  if (screen === "speed")
+    return shell("Speed Bot", (
+      <>
+        {simPanel()}
+        <div className="flex gap-2">
+          <button onClick={() => startSim({ name: "Speed • Super", contract: "Differs", pred: 5, stake: 0.35, ms: 1000 })} className="flex-1 bg-[#7C3AED] text-white py-3 rounded-full font-bold text-xs active:scale-95">Super (1/sec)</button>
+          <button onClick={() => startSim({ name: "Speed • Turbo", contract: "Differs", pred: 5, stake: 0.35, ms: 500 })} className="flex-1 bg-[#D946EF] text-white py-3 rounded-full font-bold text-xs active:scale-95">Turbo (2/sec)</button>
+        </div>
+        {chartView()}
+        {digitsView()}
+      </>
+    ));
+
+  if (screen === "bots")
+    return shell("Free Bots", (
+      <>
+        {chartView()}
+        <Card>
+          <p className="font-bold text-sm">Preset bots (simulated)</p>
+          <div className="grid grid-cols-1 gap-2 mt-3">
+            {[
+              ["Differs 5", { name: "Differs 5", contract: "Differs", pred: 5, stake: 1, ms: 3000 }],
+              ["Over 4", { name: "Over 4", contract: "Over", pred: 4, stake: 1, ms: 3000 }],
+              ["Even", { name: "Even", contract: "Even", pred: 0, stake: 1, ms: 3000 }],
+            ].map(([label, cfg]) => (
+              <button key={label} onClick={() => startSim(cfg)} className="bg-[#F2F3F5] py-3 rounded-full font-bold text-sm active:scale-95">{label}</button>
+            ))}
+          </div>
+        </Card>
+        {simPanel()}
+        {digitsView()}
+      </>
+    ));
+
+  return shell("Account", (
+    <Card>
+      <h2 className="text-lg font-black">Account</h2>
+      {isAuthorized ? (
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-emerald-600 font-bold">Logged in: {loginId}</p>
+          <p className="text-xs text-slate-500">Balance: ${(derivBalance ?? 0).toFixed(2)}</p>
+          <button onClick={logout} className="w-full bg-black text-white py-3 rounded-full font-bold text-sm active:scale-95">Log out</button>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500 mt-1">Not logged in. You are on DEMO.</p>
+      )}
+      <button onClick={loginWithDeriv} className="w-full bg-[#FF444F] text-white py-3 rounded-full font-bold mt-4 text-sm active:scale-95">Login with Deriv</button>
+      <p className="text-sm font-bold mt-5">Or connect with an API token</p>
+      <input
+        value={tokenInput}
+        onChange={(e) => setTokenInput(e.target.value)}
+        placeholder="Paste Deriv API token"
+        type="password"
+        autoComplete="off"
+        className="bg-[#F2F3F5] rounded-xl p-3 w-full outline-none mt-2 text-sm"
+      />
+      <button onClick={saveToken} className="w-full bg-black text-white py-3 rounded-full font-bold mt-2 text-sm active:scale-95">Connect with token</button>
+      <p className="text-[11px] text-slate-400 mt-3">Tokens are stored in this browser only. Use a token with the minimum scopes you need.</p>
+    </Card>
+  ));
 }
