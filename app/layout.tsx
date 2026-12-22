@@ -11,7 +11,7 @@ export const viewport = {
   themeColor: "#F2F3F5",
 };
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className="m-0 p-0 w-full h-[100dvh] overflow-hidden bg-[#F2F3F5]">
