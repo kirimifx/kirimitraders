@@ -1,4 +1,5 @@
 "use client";
+export const dynamic = "force-dynamic";
 import { useState, useEffect, useRef } from "react";
 const DERIV_APP_ID = "35eLUjSU3AvowooChKmRv";
 
